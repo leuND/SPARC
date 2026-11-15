@@ -1,6 +1,6 @@
 // Service worker SPARC: hanya cache file statis milik dashboard.
 // Request ke API backend, broker MQTT (WSS), CDN, atau origin lain TIDAK di-cache.
-const CACHE = 'sparc-static-v1';
+const CACHE = 'sparc-static-v2';
 const STATIC_FILES = [
     './',
     './index.html',

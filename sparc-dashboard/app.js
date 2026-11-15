@@ -112,10 +112,19 @@ document.querySelector('#btn-mute').addEventListener('click', () => kirimPerinta
 filterEvent.addEventListener('change', renderTabel);
 
 // ----- Tabel log dari backend FastAPI -----
+// Backend mengirim ISO 8601 WIB (mis. "2026-11-13T21:48:13+07:00"). Selalu tampilkan
+// dalam WIB, apa pun zona waktu perangkat pengguna.
+const FORMAT_WIB = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false
+});
+
 function formatWaktu(w) {
     if (!w) return '-';
     const d = new Date(w);
-    return isNaN(d) ? String(w) : d.toLocaleString('id-ID');
+    return isNaN(d) ? String(w) : `${FORMAT_WIB.format(d)} WIB`;
 }
 
 function renderTabel() {

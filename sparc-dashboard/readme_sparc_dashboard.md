@@ -73,6 +73,7 @@ versi `CACHE` di `sw.js` (mis. `sparc-static-v2`) supaya klien mengambil versi b
 | Status kunci | `LOCKED` / `UNLOCKED` | Terkunci / Terbuka |
 | Event | `PACKAGE_DEPOSITED`, `PACKAGE_REMOVED`, `LOCK_CHANGED`, `TAMPER_ALERT`, `PIN_WRONG` | Paket Masuk, Paket Diambil, Status Kunci, Peringatan Tamper, PIN Salah |
 | Tamper | `true`/`false` (atau `0`/`1`) | Banner merah + tombol Matikan Alarm |
+| Waktu | ISO 8601 WIB dari API (`2026-11-13T21:48:13+07:00`) | `13 Nov 2026, 21.48.13 WIB` (selalu WIB, apa pun zona waktu perangkat) |
 
 Event `TELEMETRY` hanya memperbarui kartu real-time, tidak muncul di tabel riwayat.
 

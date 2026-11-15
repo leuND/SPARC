@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import pytest
 
 import main
@@ -162,3 +164,28 @@ def test_env_bool(monkeypatch):
     monkeypatch.delenv("X_FLAG")
     assert main.env_bool("X_FLAG") is False
     assert main.env_bool("X_FLAG", True) is True
+
+
+# --- zona waktu WIB -------------------------------------------------------
+def test_to_wib_iso_from_naive_utc():
+    assert main.to_wib_iso(datetime(2026, 11, 13, 14, 48, 13)) == "2026-11-13T21:48:13+07:00"
+
+
+def test_to_wib_iso_crosses_midnight():
+    assert main.to_wib_iso(datetime(2026, 12, 31, 20, 0, 0)) == "2027-01-01T03:00:00+07:00"
+
+
+def test_to_wib_iso_aware_input():
+    aware = datetime(2026, 11, 13, 14, 48, 13, tzinfo=timezone.utc)
+    assert main.to_wib_iso(aware) == "2026-11-13T21:48:13+07:00"
+
+
+def test_db_session_forced_utc():
+    assert main.DB_CONFIG["init_command"] == "SET time_zone = '+00:00'"
+
+
+def test_logs_waktu_in_wib(client, fake_db):
+    fake_db.rows = [{"id": 7, "event_type": "LOCK_CHANGED", "tamper_alert": 0,
+                     "waktu": datetime(2026, 11, 15, 8, 0, 0)}]
+    row = client.get("/api/logs").json()["data"][0]
+    assert row["waktu"] == "2026-11-15T15:00:00+07:00"

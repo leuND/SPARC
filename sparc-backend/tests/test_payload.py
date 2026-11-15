@@ -77,6 +77,7 @@ def test_contract_example_valid():
         {"save_log": "maybe"},
         {"event": "A" * 31},
         {"berat_g": 100000},
+        {"jumlah_paket": 2_147_483_648},
     ],
 )
 def test_invalid_payloads(over):

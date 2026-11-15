@@ -13,6 +13,7 @@ import os
 import secrets
 import threading
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 import paho.mqtt.client as mqtt
@@ -52,7 +53,13 @@ DB_CONFIG = {
     "connect_timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "10")),
     "read_timeout": int(os.getenv("DB_READ_TIMEOUT", "15")),
     "write_timeout": int(os.getenv("DB_WRITE_TIMEOUT", "15")),
+    # Kolom `waktu` bertipe TIMESTAMP (disimpan UTC oleh TiDB). Sesi dipaksa UTC supaya
+    # nilai yang dibaca pasti UTC, lalu dikonversi ke WIB di _normalize_row().
+    "init_command": "SET time_zone = '+00:00'",
 }
+
+# Waktu Indonesia Barat (UTC+7, tanpa DST). Offset tetap -> tidak butuh paket tzdata di Windows.
+WIB = timezone(timedelta(hours=7), "WIB")
 
 MQTT_BROKER = os.getenv("MQTT_BROKER", "broker.emqx.io")
 MQTT_TLS = env_bool("MQTT_TLS", False)
@@ -99,7 +106,7 @@ class TelemetryPayload(BaseModel):
     event: str = Field(pattern=r"^[A-Z0-9_]{1,30}$")  # kolom VARCHAR(30)
     isi_persen: float = Field(ge=0, le=100)
     berat_g: float = Field(ge=-99999.99, le=99999.99)  # kolom DECIMAL(7,2)
-    jumlah_paket: int = Field(ge=0)
+    jumlah_paket: int = Field(ge=0, le=2_147_483_647)  # kolom INT
     status_kunci: Literal["LOCKED", "UNLOCKED"]
     tamper_alert: bool = False
     save_log: Optional[bool] = None
@@ -295,9 +302,18 @@ def health_check():
     }
 
 
+def to_wib_iso(dt: datetime) -> str:
+    """DATETIME naive dari DB (UTC) -> ISO 8601 WIB, mis. '2026-11-13T21:48:13+07:00'."""
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(WIB).isoformat()
+
+
 def _normalize_row(row: dict) -> dict:
     if "tamper_alert" in row and row["tamper_alert"] is not None:
         row["tamper_alert"] = bool(int(row["tamper_alert"]))
+    if isinstance(row.get("waktu"), datetime):
+        row["waktu"] = to_wib_iso(row["waktu"])
     return row
 
 

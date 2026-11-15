@@ -25,7 +25,7 @@ Perintah **tidak** lewat backend; dashboard publish langsung ke broker.
 | `event` | string | ya | Huruf besar/angka/`_`, maks 30 karakter. Lihat daftar event. |
 | `isi_persen` | number | ya | 0–100 |
 | `berat_g` | number | ya | gram, -99999.99 s.d. 99999.99 (kolom `DECIMAL(7,2)`) |
-| `jumlah_paket` | integer | ya | ≥ 0 |
+| `jumlah_paket` | integer | ya | ≥ 0 (kolom `INT`) |
 | `status_kunci` | string | ya | **hanya** `"LOCKED"` atau `"UNLOCKED"` |
 | `tamper_alert` | boolean | tidak (default `false`) | `true`/`false`. Backend juga menerima `0`/`1` dan `"0"`/`"1"`/`"true"`/`"false"`; string `"0"` = **false**. |
 | `save_log` | boolean | tidak | Paksa simpan (`true`) / paksa tidak simpan (`false`). |
@@ -57,13 +57,17 @@ ATAU (save_log tidak ada DAN event ∈ {PACKAGE_DEPOSITED, PACKAGE_REMOVED, LOCK
 
 ## Tabel `sparc_db.sparc_logs` (skema tidak boleh diubah)
 
+Tipe kolom (diverifikasi dengan `SHOW COLUMNS`): `id INT AUTO_INCREMENT`, `event_type VARCHAR(30)`,
+`isi_persen DECIMAL(5,2)`, `berat_g DECIMAL(7,2)`, `jumlah_paket INT`, `status_kunci VARCHAR(15)`,
+`tamper_alert TINYINT(1)`, `waktu TIMESTAMP DEFAULT CURRENT_TIMESTAMP`. Batas validasi backend mengikuti tipe ini.
+
 | Kolom | Isi dari payload |
 |---|---|
 | `id` | auto increment |
 | `event_type` | `event` |
 | `isi_persen`, `berat_g`, `jumlah_paket`, `status_kunci` | field yang sama |
 | `tamper_alert` | `1`/`0` (dikembalikan API sebagai `true`/`false`) |
-| `waktu` | waktu server DB saat insert |
+| `waktu` | `TIMESTAMP`, diisi otomatis saat insert (disimpan UTC). API mengembalikannya sebagai ISO 8601 **WIB**, mis. `"2026-11-13T21:48:13+07:00"`. |
 
 `event_type = 'CC_TEST'` dicadangkan untuk data uji (boleh dihapus kapan saja).
 

@@ -44,9 +44,9 @@ Revert satu tugas: `git revert <hash>`.
 - `.env.example` — placeholder saja.
 - `README.md` — jalan lokal, tes, endpoint, daftar env var, start command produksi, alasan wajib
   `--workers 1`, catatan sleep Render/Koyeb (ping berkala `GET /`).
-- `tests/` — 83 tes pytest (DB & MQTT di-mock): aturan simpan, parsing `tamper_alert`, validasi payload,
+- `tests/` — 89 tes pytest (DB & MQTT di-mock): aturan simpan, parsing `tamper_alert`, validasi payload,
   batas `limit`, filter `event_type`, koneksi ditutup saat error, tidak bocor kredensial, endpoint test
-  mati default, `connect_async` dipakai, konfigurasi client MQTT, tidak ada endpoint command.
+  mati default, konversi waktu ke WIB, `connect_async` dipakai, konfigurasi client MQTT, tidak ada endpoint command.
 - `scripts/e2e_mqtt.py` — skrip E2E (publish ke broker → verifikasi lewat API).
 
 ### `sparc-dashboard/`
@@ -71,7 +71,7 @@ Revert satu tugas: `git revert <hash>`.
 | Uji | Hasil |
 |---|---|
 | `pip install -r requirements.txt` di venv (Python 3.14.3) | OK |
-| `pytest -q` | **83 passed** (1 warning deprecation httpx dari Starlette, tidak berpengaruh) |
+| `pytest -q` | **89 passed** (1 warning deprecation httpx dari Starlette, tidak berpengaruh) |
 | `uvicorn main:app --port 8000` → `GET /` | `{"status":"online","mqtt_connected":true,"db_ok":true}` |
 | `GET /api/logs?limit=0` / `POST /api/test-insert` (default) | 422 / 404 |
 | E2E `TELEMETRY` | **tidak** tersimpan ✔ |
@@ -88,17 +88,23 @@ Edge) sudah dimatikan. Data di TiDB tidak diubah selain baris `CC_TEST` yang dib
 
 ## Belum selesai / butuh keputusan manusia
 
-1. **Firmware MQTT** — sengaja belum dibuat. Ikuti `docs/CONTRACT.md`.
-2. **Baris lama `TEST_CONNECTION`** (id 1, dari backend versi lama) masih ada di TiDB. Tidak dihapus karena
-   aturan hanya membolehkan menghapus `CC_TEST`. Putuskan apakah mau dihapus manual.
-3. **Deploy** belum dilakukan. Saat deploy: isi env di Render/Koyeb, set `ALLOWED_ORIGINS` ke URL dashboard,
-   ubah `API_BASE` di `sparc-dashboard/config.js`, pasang ping berkala ke `GET /`.
-4. **Broker publik** `broker.emqx.io` tanpa autentikasi: siapa pun yang tahu topik bisa publish perintah
-   `UNLOCK`. Untuk demo tidak masalah; untuk produksi pertimbangkan broker privat + username/password + TLS.
-5. Skema DB diambil dari README lama (`event_type VARCHAR(30)`, `berat_g DECIMAL(7,2)`, `isi_persen DECIMAL(5,2)`);
-   batas validasi backend mengikutinya. Kalau skema TiDB ternyata berbeda, sesuaikan batasnya.
-6. `waktu` disimpan dengan waktu server TiDB (UTC). Dashboard menampilkannya apa adanya lewat
-   `toLocaleString`; kalau perlu WIB, putuskan konversi di backend atau dashboard.
+1. **Firmware MQTT**: sengaja belum dibuat. Ikuti `docs/CONTRACT.md`.
+2. **Deploy** *(ditunda)*: belum dilakukan. Saat deploy, isi env di Render/Koyeb, set `ALLOWED_ORIGINS`
+   ke URL dashboard, ubah `API_BASE` di `sparc-dashboard/config.js`, dan pasang ping berkala ke `GET /`.
+3. **Broker publik** *(ditunda)*: `broker.emqx.io` tanpa autentikasi, jadi siapa pun yang tahu topik bisa
+   publish `UNLOCK`. Untuk demo tidak masalah; untuk produksi pertimbangkan broker privat + user/password + TLS.
+
+### Sudah diputuskan & dikerjakan (putaran kedua)
+
+- **Baris `TEST_CONNECTION`** (id 1) dihapus atas permintaan langsung pemilik proyek
+  (`DELETE ... WHERE event_type = 'TEST_CONNECTION' AND id = 1`, 1 baris). Tabel `sparc_logs` sekarang kosong.
+- **Skema DB** diverifikasi langsung ke TiDB (`SHOW COLUMNS`, hanya baca) dan cocok dengan batas validasi
+  backend. Ditambah batas atas `jumlah_paket` ≤ 2147483647 (kolom `INT`).
+- **Zona waktu WIB**: kolom `waktu` bertipe `TIMESTAMP` (disimpan UTC). Sesi DB backend dipaksa
+  `time_zone = '+00:00'`, lalu `GET /api/logs` mengembalikan `waktu` sebagai ISO 8601 WIB
+  (`2026-11-15T15:39:14+07:00`). Dashboard menampilkannya selalu dalam WIB (`Asia/Jakarta`), apa pun zona
+  waktu perangkat. Diuji live: baris `CC_TEST` baru menunjukkan jam yang sama dengan jam WIB lokal, lalu dihapus.
+  Cache service worker dinaikkan ke `sparc-static-v2`.
 
 ## Checklist tim
 
@@ -115,7 +121,6 @@ Edge) sudah dimatikan. Data di TiDB tidak diubah selain baris `CC_TEST` yang dib
 
 **Data**
 - [ ] Cek `GET /api/logs?event_type=...` per event setelah firmware jalan.
-- [ ] Putuskan nasib baris `TEST_CONNECTION` lama dan zona waktu `waktu`.
 - [ ] Jangan pernah jalankan backend >1 worker/instance (data dobel).
 
 **Web**
