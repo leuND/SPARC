@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPARC — Monitoring & Keamanan</title>
+    <link rel="icon" type="image/png" href="assets/SPARC_logo_icon_square.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+    <main class="container">
+        <header class="brand-header">
+            <img src="assets/SPARC_logo_horizontal_light_bg.png" alt="Logo SPARC" class="brand-logo">
+            <span id="mqtt-status" class="badge offline">MQTT: Menghubungkan...</span>
+        </header>
+
+        <div id="tamper-banner" class="alert-banner hidden">
+            <span>PERINGATAN TAMPER! Terdeteksi akses paksa pada kabinet terkunci.</span>
+            <button id="btn-mute" type="button" class="btn-danger">Matikan Alarm</button>
+        </div>
+
+        <section class="toolbar">
+            <div class="filter-group">
+                <label for="filter-event">Aktivitas:</label>
+                <select id="filter-event">
+                    <option value="">Semua Aktivitas</option>
+                    <option value="PAKET_MASUK">Paket Masuk</option>
+                    <option value="PAKET_KELUAR">Paket Keluar</option>
+                    <option value="LOCK_CHANGED">Status Kunci</option>
+                    <option value="TAMPER_ALERT">Peringatan Tamper</option>
+                </select>
+            </div>
+            <div class="action-group">
+                <button id="btn-lock" type="button" class="btn-red">Kunci</button>
+                <button id="btn-unlock" type="button" class="btn-blue">Buka Kunci</button>
+                <button id="btn-tare" type="button" class="btn-neutral">Tare</button>
+            </div>
+        </section>
+
+        <section class="summary">
+            <div class="card">
+                <span>Kapasitas Isi</span>
+                <strong id="val-isi">0%</strong>
+                <div class="progress-bg"><div id="bar-isi" class="progress-fill" style="width: 0%"></div></div>
+            </div>
+            <div class="card">
+                <span>Total Berat</span>
+                <strong id="val-berat">0.0 g</strong>
+            </div>
+            <div class="card">
+                <span>Jumlah Paket</span>
+                <strong id="val-paket">0</strong>
+            </div>
+            <div class="card">
+                <span>Status Kunci</span>
+                <strong id="val-kunci">TERBUKA</strong>
+            </div>
+        </section>
+
+        <p id="status-teks" class="status-text">Memuat catatan aktivitas...</p>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Aktivitas</th>
+                        <th>Isi (%)</th>
+                        <th>Berat (g)</th>
+                        <th>Paket</th>
+                        <th>Kunci</th>
+                        <th>Waktu</th>
+                    </tr>
+                </thead>
+                <tbody id="log-rows"></tbody>
+            </table>
+        </div>
+    </main>
+    <script src="app.js"></script>
+</body>
+</html>
