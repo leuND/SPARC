@@ -75,6 +75,8 @@ def test_contract_example_valid():
         {"event": ""},
         {"event": "paket masuk"},
         {"save_log": "maybe"},
+        {"event": "A" * 31},
+        {"berat_g": 100000},
     ],
 )
 def test_invalid_payloads(over):

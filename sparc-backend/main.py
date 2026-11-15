@@ -96,9 +96,9 @@ def parse_bool_flag(value) -> bool:
 class TelemetryPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    event: str = Field(pattern=r"^[A-Z0-9_]{1,32}$")
+    event: str = Field(pattern=r"^[A-Z0-9_]{1,30}$")  # kolom VARCHAR(30)
     isi_persen: float = Field(ge=0, le=100)
-    berat_g: float
+    berat_g: float = Field(ge=-99999.99, le=99999.99)  # kolom DECIMAL(7,2)
     jumlah_paket: int = Field(ge=0)
     status_kunci: Literal["LOCKED", "UNLOCKED"]
     tamper_alert: bool = False
@@ -304,7 +304,7 @@ def _normalize_row(row: dict) -> dict:
 @app.get("/api/logs")
 def get_logs(
     limit: int = Query(30, ge=1, le=200),
-    event_type: Optional[str] = Query(None, min_length=1, max_length=32),
+    event_type: Optional[str] = Query(None, min_length=1, max_length=30),
 ):
     conn = None
     try:
