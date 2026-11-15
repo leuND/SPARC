@@ -211,3 +211,74 @@ th {
     color: #111827;
     font-weight: 700;
 }
+
+/* ---------- Status & responsif ---------- */
+#val-kunci[data-status="LOCKED"] {
+    color: #B91C1C;
+}
+
+#val-kunci[data-status="UNLOCKED"] {
+    color: #1D56B5;
+}
+
+tr.row-tamper td {
+    background: #FEF2F2;
+}
+
+table {
+    min-width: 560px;
+}
+
+@media (max-width: 600px) {
+    body {
+        padding: 0.75rem 0.5rem;
+    }
+
+    .container {
+        padding: 1rem;
+        border-radius: 10px;
+    }
+
+    .brand-logo {
+        height: 44px;
+    }
+
+    .alert-banner {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+
+    .toolbar,
+    .filter-group,
+    .action-group {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+    }
+
+    select,
+    button {
+        width: 100%;
+        min-height: 44px;
+        font-size: 1rem;
+    }
+
+    .summary {
+        grid-template-columns: 1fr;
+    }
+
+    .table-wrapper {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+        font-size: 0.85rem;
+        white-space: nowrap;
+    }
+
+    th, td {
+        padding: 0.6rem;
+    }
+}

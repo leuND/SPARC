@@ -1,0 +1,19 @@
+{
+  "name": "SPARC - Smart Package Reception Cabinet",
+  "short_name": "SPARC",
+  "description": "Monitoring dan kontrol kabinet penerima paket SPARC.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F6F9",
+  "theme_color": "#E54335",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "assets/SPARC_logo_icon_square.png",
+      "sizes": "1058x1058",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

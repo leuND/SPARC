@@ -4,12 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SPARC — Monitoring & Keamanan</title>
+    <meta name="theme-color" content="#E54335">
     <link rel="icon" type="image/png" href="assets/SPARC_logo_icon_square.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="assets/SPARC_logo_icon_square.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script src="https://unpkg.com/mqtt@5.16.1/dist/mqtt.min.js"></script>
 </head>
 <body>
     <main class="container">
@@ -28,10 +31,11 @@
                 <label for="filter-event">Aktivitas:</label>
                 <select id="filter-event">
                     <option value="">Semua Aktivitas</option>
-                    <option value="PAKET_MASUK">Paket Masuk</option>
-                    <option value="PAKET_KELUAR">Paket Keluar</option>
+                    <option value="PACKAGE_DEPOSITED">Paket Masuk</option>
+                    <option value="PACKAGE_REMOVED">Paket Diambil</option>
                     <option value="LOCK_CHANGED">Status Kunci</option>
                     <option value="TAMPER_ALERT">Peringatan Tamper</option>
+                    <option value="PIN_WRONG">PIN Salah</option>
                 </select>
             </div>
             <div class="action-group">
@@ -57,7 +61,7 @@
             </div>
             <div class="card">
                 <span>Status Kunci</span>
-                <strong id="val-kunci">TERBUKA</strong>
+                <strong id="val-kunci" data-status="UNLOCKED">Terbuka</strong>
             </div>
         </section>
 
@@ -80,6 +84,14 @@
             </table>
         </div>
     </main>
+    <script src="config.js"></script>
     <script src="app.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW gagal didaftarkan:', err));
+            });
+        }
+    </script>
 </body>
-</html>
+</html>

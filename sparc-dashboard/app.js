@@ -1,7 +1,20 @@
-const TOPIC_TELEMETRY = 'sparc/nuel/telemetry';
-const TOPIC_COMMAND = 'sparc/nuel/command';
+const CFG = window.SPARC_CONFIG || {};
+const API_BASE = (CFG.API_BASE || 'http://localhost:8000').replace(/\/+$/, '');
+const TOPIC_TELEMETRY = CFG.TOPIC_TELEMETRY || 'sparc/nuel/telemetry';
+const TOPIC_COMMAND = CFG.TOPIC_COMMAND || 'sparc/nuel/command';
+const LOG_LIMIT = CFG.LOG_LIMIT || 30;
 
-const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+// Event yang disimpan backend (lihat docs/CONTRACT.md). TELEMETRY tidak disimpan.
+const SAVED_EVENTS = ['PACKAGE_DEPOSITED', 'PACKAGE_REMOVED', 'LOCK_CHANGED', 'TAMPER_ALERT', 'PIN_WRONG'];
+
+const LABEL_KUNCI = { LOCKED: 'Terkunci', UNLOCKED: 'Terbuka' };
+const LABEL_EVENT = {
+    PACKAGE_DEPOSITED: 'Paket Masuk',
+    PACKAGE_REMOVED: 'Paket Diambil',
+    LOCK_CHANGED: 'Status Kunci',
+    TAMPER_ALERT: 'Peringatan Tamper',
+    PIN_WRONG: 'PIN Salah'
+};
 
 const mqttStatus = document.querySelector('#mqtt-status');
 const tamperBanner = document.querySelector('#tamper-banner');
@@ -15,6 +28,33 @@ const valKunci = document.querySelector('#val-kunci');
 const logRows = document.querySelector('#log-rows');
 
 let semuaLogs = [];
+let timerMuatLog = null;
+
+// Kontrak: tamper_alert boolean, tapi terima juga 0/1 dan "0"/"1"/"true"/"false".
+function keBoolean(v) {
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'number') return v === 1;
+    if (typeof v === 'string') return ['1', 'true'].includes(v.trim().toLowerCase());
+    return false;
+}
+
+function labelKunci(status) {
+    return LABEL_KUNCI[status] || status || '-';
+}
+
+function tampilkanStatusKunci(status) {
+    valKunci.textContent = labelKunci(status);
+    valKunci.dataset.status = status || '';
+}
+
+// Nilai awal sebelum ada data: anggap UNLOCKED sampai perangkat melapor.
+tampilkanStatusKunci('UNLOCKED');
+
+// ----- MQTT (real-time + perintah langsung ke broker) -----
+const client = mqtt.connect(CFG.MQTT_URL || 'wss://broker.emqx.io:8084/mqtt', {
+    clientId: 'sparc-dashboard-' + Math.random().toString(16).slice(2, 10),
+    reconnectPeriod: 3000
+});
 
 client.on('connect', () => {
     mqttStatus.textContent = 'MQTT: Terhubung';
@@ -29,31 +69,39 @@ client.on('close', () => {
 
 client.on('message', (topic, message) => {
     if (topic !== TOPIC_TELEMETRY) return;
+    let data;
     try {
-        const data = JSON.parse(message.toString());
-        const isi = Number(data.isi_persen || 0);
-
-        valIsi.textContent = `${isi.toFixed(0)}%`;
-        barIsi.style.width = `${Math.min(100, Math.max(0, isi))}%`;
-        barIsi.style.backgroundColor = isi >= 80 ? '#E54335' : '#1D56B5';
-
-        valBerat.textContent = `${Number(data.berat_g || 0).toFixed(1)} g`;
-        valPaket.textContent = String(data.jumlah_paket || 0);
-        valKunci.textContent = data.status_kunci || 'TERBUKA';
-
-        if (Number(data.tamper_alert) === 1) {
-            tamperBanner.classList.remove('hidden');
-        } else {
-            tamperBanner.classList.add('hidden');
-        }
-
-        setTimeout(muatLogsMySQL, 500);
+        data = JSON.parse(message.toString());
     } catch (e) {
-        console.error('Payload tidak valid:', e);
+        console.warn('Payload telemetri bukan JSON:', e);
+        return;
+    }
+    if (!data || typeof data !== 'object') return;
+
+    const isi = Number(data.isi_persen || 0);
+    valIsi.textContent = `${isi.toFixed(0)}%`;
+    barIsi.style.width = `${Math.min(100, Math.max(0, isi))}%`;
+    barIsi.style.backgroundColor = isi >= 80 ? '#E54335' : '#1D56B5';
+
+    valBerat.textContent = `${Number(data.berat_g || 0).toFixed(1)} g`;
+    valPaket.textContent = String(data.jumlah_paket || 0);
+    if (data.status_kunci) tampilkanStatusKunci(data.status_kunci);
+
+    tamperBanner.classList.toggle('hidden', !keBoolean(data.tamper_alert));
+
+    // Hanya event yang tersimpan di DB yang perlu memicu muat ulang log.
+    const disimpan = data.save_log !== undefined ? keBoolean(data.save_log) : SAVED_EVENTS.includes(data.event);
+    if (disimpan) {
+        clearTimeout(timerMuatLog);
+        timerMuatLog = setTimeout(muatLogs, 1000);
     }
 });
 
 function kirimPerintah(cmd) {
+    if (!client.connected) {
+        statusTeks.textContent = 'MQTT belum terhubung, perintah tidak terkirim.';
+        return;
+    }
     client.publish(TOPIC_COMMAND, JSON.stringify({ command: cmd }));
 }
 
@@ -62,6 +110,13 @@ document.querySelector('#btn-unlock').addEventListener('click', () => kirimPerin
 document.querySelector('#btn-tare').addEventListener('click', () => kirimPerintah('TARE'));
 document.querySelector('#btn-mute').addEventListener('click', () => kirimPerintah('MUTE_ALARM'));
 filterEvent.addEventListener('change', renderTabel);
+
+// ----- Tabel log dari backend FastAPI -----
+function formatWaktu(w) {
+    if (!w) return '-';
+    const d = new Date(w);
+    return isNaN(d) ? String(w) : d.toLocaleString('id-ID');
+}
 
 function renderTabel() {
     const dipilih = filterEvent.value;
@@ -72,35 +127,40 @@ function renderTabel() {
 
     for (const row of hasil) {
         const tr = document.createElement('tr');
+        if (keBoolean(row.tamper_alert)) tr.className = 'row-tamper';
         const cols = [
             row.id,
-            row.event_type,
+            LABEL_EVENT[row.event_type] || row.event_type,
             `${row.isi_persen}%`,
             `${row.berat_g} g`,
             row.jumlah_paket,
-            row.status_kunci,
-            row.waktu
+            labelKunci(row.status_kunci),
+            formatWaktu(row.waktu)
         ];
         for (const val of cols) {
             const td = document.createElement('td');
-            td.textContent = String(val);
+            td.textContent = String(val ?? '-');
             tr.append(td);
         }
         logRows.append(tr);
     }
 }
 
-async function muatLogsMySQL() {
+async function muatLogs() {
     try {
-        const res = await fetch('api/logs.php');
+        const res = await fetch(`${API_BASE}/api/logs?limit=${LOG_LIMIT}`);
         const json = await res.json();
-        if (!json.ok) return;
+        if (!res.ok || json.status !== 'ok') {
+            statusTeks.textContent = 'Gagal memuat catatan aktivitas dari server.';
+            return;
+        }
         semuaLogs = json.data;
         renderTabel();
     } catch (err) {
-        statusTeks.textContent = 'Gagal memuat catatan aktivitas.';
-        console.error('Gagal memuat log MySQL:', err);
+        statusTeks.textContent = 'Gagal memuat catatan aktivitas (backend tidak terjangkau).';
+        console.error('Gagal memuat log:', err);
     }
 }
 
-muatLogsMySQL();
+// Muat log sekali saat halaman dibuka.
+muatLogs();

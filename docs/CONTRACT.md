@@ -1,0 +1,83 @@
+# Kontrak Data SPARC (final)
+
+Dokumen ini adalah acuan tunggal untuk **firmware ESP32**, **backend** (`sparc-backend/main.py`)
+dan **dashboard** (`sparc-dashboard/app.js`). Kalau ada yang ingin mengubah kontrak, ubah di sini
+dulu, lalu sesuaikan ketiganya sekaligus.
+
+## Topik MQTT (broker `broker.emqx.io`)
+
+| Topik | Arah | Isi |
+|---|---|---|
+| `sparc/nuel/telemetry` | ESP32 → backend & dashboard | Telemetri / event (JSON, lihat di bawah) |
+| `sparc/nuel/command` | Dashboard → ESP32 | `{"command": "LOCK" \| "UNLOCK" \| "TARE" \| "MUTE_ALARM"}` |
+
+Port: ESP32 & backend pakai TCP `1883` (atau TLS `8883`), dashboard pakai WSS `8084` (`/mqtt`).
+Perintah **tidak** lewat backend; dashboard publish langsung ke broker.
+
+## Payload telemetri
+
+```json
+{"event":"PACKAGE_DEPOSITED","isi_persen":75,"berat_g":1250,"jumlah_paket":2,"status_kunci":"LOCKED","tamper_alert":false}
+```
+
+| Field | Tipe | Wajib | Aturan |
+|---|---|---|---|
+| `event` | string | ya | Huruf besar/angka/`_`, maks 30 karakter. Lihat daftar event. |
+| `isi_persen` | number | ya | 0–100 |
+| `berat_g` | number | ya | gram, -99999.99 s.d. 99999.99 (kolom `DECIMAL(7,2)`) |
+| `jumlah_paket` | integer | ya | ≥ 0 |
+| `status_kunci` | string | ya | **hanya** `"LOCKED"` atau `"UNLOCKED"` |
+| `tamper_alert` | boolean | tidak (default `false`) | `true`/`false`. Backend juga menerima `0`/`1` dan `"0"`/`"1"`/`"true"`/`"false"`; string `"0"` = **false**. |
+| `save_log` | boolean | tidak | Paksa simpan (`true`) / paksa tidak simpan (`false`). |
+
+Field lain diabaikan (boleh ditambah untuk debug, mis. `rssi`). Payload yang tidak memenuhi tabel di
+atas (atau bukan JSON object) **dibuang** backend dengan log warning.
+
+## Daftar event
+
+| `event` | Disimpan ke DB? | Kapan dikirim |
+|---|---|---|
+| `TELEMETRY` | **Tidak** | Update periodik untuk tampilan real-time (mis. tiap 1–2 detik). |
+| `PACKAGE_DEPOSITED` | Ya | Paket baru terdeteksi masuk (berat naik & stabil). |
+| `PACKAGE_REMOVED` | Ya | Paket diambil (berat turun) saat tidak terkunci / setelah PIN benar. |
+| `LOCK_CHANGED` | Ya | Status kunci berubah (dari keypad atau perintah dashboard). |
+| `TAMPER_ALERT` | Ya | Pembukaan paksa / berat berkurang saat `LOCKED`. Kirim `tamper_alert: true`. |
+| `PIN_WRONG` | Ya | PIN salah di keypad. |
+
+## Aturan simpan (backend)
+
+Simpan ke `sparc_logs` jika:
+
+```
+save_log == true
+ATAU (save_log tidak ada DAN event ∈ {PACKAGE_DEPOSITED, PACKAGE_REMOVED, LOCK_CHANGED, TAMPER_ALERT, PIN_WRONG})
+```
+
+`save_log == false` → tidak pernah disimpan, apa pun event-nya.
+
+## Tabel `sparc_db.sparc_logs` (skema tidak boleh diubah)
+
+| Kolom | Isi dari payload |
+|---|---|
+| `id` | auto increment |
+| `event_type` | `event` |
+| `isi_persen`, `berat_g`, `jumlah_paket`, `status_kunci` | field yang sama |
+| `tamper_alert` | `1`/`0` (dikembalikan API sebagai `true`/`false`) |
+| `waktu` | waktu server DB saat insert |
+
+`event_type = 'CC_TEST'` dicadangkan untuk data uji (boleh dihapus kapan saja).
+
+## REST API (backend)
+
+- `GET /` → `{"status":"online","service":"...","mqtt_connected":bool,"db_ok":bool}`
+- `GET /api/logs?limit=30&event_type=...` → `{"status":"ok","count":n,"data":[...]}` (`limit` 1–200)
+- `POST /api/test-insert` → hanya jika `ENABLE_TEST_ENDPOINT=true`, selain itu 404.
+
+## Catatan untuk penulis firmware
+
+- Kirim `TELEMETRY` berkala **dan** event khusus saat kejadian terjadi (event khusus juga membawa
+  semua field supaya baris DB lengkap).
+- Pakai client ID unik (mis. `sparc-esp32-<MAC>`), subscribe ulang `sparc/nuel/command` setiap reconnect.
+- `status_kunci` jangan pakai bahasa Indonesia (`TERKUNCI`/`TERBUKA`) — akan ditolak backend.
+- Kirim `tamper_alert` sebagai boolean JSON (`true`/`false`), bukan string.
+- Balas perintah dengan event `LOCK_CHANGED` (setelah LOCK/UNLOCK) supaya dashboard & log sinkron.
