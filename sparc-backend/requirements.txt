@@ -1,6 +1,12 @@
-fastapi
-uvicorn[standard]
-pymysql
-cryptography
-paho-mqtt
-python-dotenv
+# Versi dikunci sesuai yang terpasang & lulus tes (Python 3.14, Nov 2026).
+fastapi==0.163.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.3
+PyMySQL==1.2.4
+cryptography==50.0.2
+paho-mqtt==2.2.0
+python-dotenv==1.2.4
+
+# Untuk menjalankan tes (pytest + fastapi.testclient). Ringan, aman ikut terpasang di produksi.
+pytest==9.2.0
+httpx==0.28.1
