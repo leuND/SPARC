@@ -5,13 +5,20 @@ const TOPIC_COMMAND = CFG.TOPIC_COMMAND || 'sparc/nuel/command';
 const LOG_LIMIT = CFG.LOG_LIMIT || 30;
 
 // Event yang disimpan backend (lihat docs/CONTRACT.md). TELEMETRY tidak disimpan.
-const SAVED_EVENTS = ['PACKAGE_DEPOSITED', 'PACKAGE_REMOVED', 'LOCK_CHANGED', 'TAMPER_ALERT', 'PIN_WRONG'];
+const SAVED_EVENTS = [
+    'PACKAGE_DEPOSITED', 'PACKAGE_REMOVED',
+    'LOCKED', 'UNLOCK_KEYPAD', 'UNLOCK_DASHBOARD',
+    'TAMPER_ALERT', 'PIN_WRONG'
+];
 
 const LABEL_KUNCI = { LOCKED: 'Terkunci', UNLOCKED: 'Terbuka' };
 const LABEL_EVENT = {
     PACKAGE_DEPOSITED: 'Paket Masuk',
     PACKAGE_REMOVED: 'Paket Diambil',
-    LOCK_CHANGED: 'Status Kunci',
+    LOCKED: 'Dikunci',
+    UNLOCK_KEYPAD: 'Dibuka via Keypad',
+    UNLOCK_DASHBOARD: 'Dibuka via Dashboard',
+    LOCK_CHANGED: 'Status Kunci (lama)', // baris lama sebelum kontrak diganti; firmware tidak mengirimnya lagi
     TAMPER_ALERT: 'Peringatan Tamper',
     PIN_WRONG: 'PIN Salah'
 };

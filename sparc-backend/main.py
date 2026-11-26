@@ -76,8 +76,17 @@ ENABLE_TEST_ENDPOINT = env_bool("ENABLE_TEST_ENDPOINT", False)
 # ---------------------------------------------------------------------------
 # Kontrak data
 # ---------------------------------------------------------------------------
+# LOCKED / UNLOCK_KEYPAD / UNLOCK_DASHBOARD menggantikan LOCK_CHANGED (lihat docs/CONTRACT.md).
 SAVED_EVENTS = frozenset(
-    {"PACKAGE_DEPOSITED", "PACKAGE_REMOVED", "LOCK_CHANGED", "TAMPER_ALERT", "PIN_WRONG"}
+    {
+        "PACKAGE_DEPOSITED",
+        "PACKAGE_REMOVED",
+        "LOCKED",
+        "UNLOCK_KEYPAD",
+        "UNLOCK_DASHBOARD",
+        "TAMPER_ALERT",
+        "PIN_WRONG",
+    }
 )
 TEST_EVENT = "CC_TEST"
 

@@ -40,9 +40,27 @@ atas (atau bukan JSON object) **dibuang** backend dengan log warning.
 | `TELEMETRY` | **Tidak** | Update periodik untuk tampilan real-time (mis. tiap 1–2 detik). |
 | `PACKAGE_DEPOSITED` | Ya | Paket baru terdeteksi masuk (berat naik & stabil). |
 | `PACKAGE_REMOVED` | Ya | Paket diambil (berat turun) saat tidak terkunci / setelah PIN benar. |
-| `LOCK_CHANGED` | Ya | Status kunci berubah (dari keypad atau perintah dashboard). |
+| `LOCKED` | Ya | Kabinet dikunci (dari keypad, perintah `LOCK`, atau kunci otomatis). |
+| `UNLOCK_KEYPAD` | Ya | Kabinet dibuka setelah PIN benar di keypad. |
+| `UNLOCK_DASHBOARD` | Ya | Kabinet dibuka setelah firmware menjalankan perintah `UNLOCK` dari dashboard. |
 | `TAMPER_ALERT` | Ya | Pembukaan paksa / berat berkurang saat `LOCKED`. Kirim `tamper_alert: true`. |
 | `PIN_WRONG` | Ya | PIN salah di keypad. |
+
+`LOCK_CHANGED` (kontrak lama) sudah diganti tiga event di atas. Baris lama dengan `LOCK_CHANGED`
+tetap ada di database dan masih ditampilkan dashboard sebagai "Status Kunci (lama)", tetapi
+firmware tidak boleh mengirimnya lagi. Catatan: event `LOCKED` sengaja sama dengan nilai
+`status_kunci` `"LOCKED"`; keduanya field berbeda, jadi tidak bentrok.
+
+## Siklus alarm tamper
+
+- Firmware mengirim `tamper_alert: true` bersama `TAMPER_ALERT`, lalu **mempertahankannya** (latch)
+  di setiap pesan berikutnya, baik `TELEMETRY` maupun event tersimpan lain, sampai menerima
+  `MUTE_ALARM` atau kabinet dibuka (`UNLOCK_KEYPAD` / `UNLOCK_DASHBOARD`).
+- Pesan yang mengakhiri latch sudah membawa `tamper_alert: false` (termasuk pesan `UNLOCK_*` itu
+  sendiri), dan buzzer berhenti saat itu juga.
+- Setelah latch hilang, pembukaan paksa berikutnya memicu `TAMPER_ALERT` baru dan latch aktif lagi.
+- Suara alarm hanya berasal dari buzzer pasif di kabinet. Dashboard tidak membunyikan suara; semua
+  layar menampilkan banner selama `tamper_alert` bernilai `true`.
 
 ## Aturan simpan (backend)
 
@@ -50,7 +68,7 @@ Simpan ke `sparc_logs` jika:
 
 ```
 save_log == true
-ATAU (save_log tidak ada DAN event ∈ {PACKAGE_DEPOSITED, PACKAGE_REMOVED, LOCK_CHANGED, TAMPER_ALERT, PIN_WRONG})
+ATAU (save_log tidak ada DAN event ∈ {PACKAGE_DEPOSITED, PACKAGE_REMOVED, LOCKED, UNLOCK_KEYPAD, UNLOCK_DASHBOARD, TAMPER_ALERT, PIN_WRONG})
 ```
 
 `save_log == false` → tidak pernah disimpan, apa pun event-nya.
@@ -84,4 +102,6 @@ Tipe kolom (diverifikasi dengan `SHOW COLUMNS`): `id INT AUTO_INCREMENT`, `event
 - Pakai client ID unik (mis. `sparc-esp32-<MAC>`), subscribe ulang `sparc/nuel/command` setiap reconnect.
 - `status_kunci` jangan pakai bahasa Indonesia (`TERKUNCI`/`TERBUKA`) — akan ditolak backend.
 - Kirim `tamper_alert` sebagai boolean JSON (`true`/`false`), bukan string.
-- Balas perintah dengan event `LOCK_CHANGED` (setelah LOCK/UNLOCK) supaya dashboard & log sinkron.
+- Setiap perubahan kunci dilaporkan, apa pun sumbernya: `LOCKED` setiap kali mengunci, `UNLOCK_KEYPAD`
+  setelah PIN benar, `UNLOCK_DASHBOARD` setelah menjalankan perintah `UNLOCK`. Dengan begitu dashboard
+  dan log selalu tahu status kunci yang sebenarnya dan siapa yang membukanya.

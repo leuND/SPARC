@@ -131,8 +131,11 @@ Edge) sudah dimatikan. Data di TiDB tidak diubah selain baris `CC_TEST` yang dib
 **Lead — saat menulis firmware MQTT** (rujuk `docs/CONTRACT.md`)
 - [ ] Client ID unik (`sparc-esp32-<MAC>`), reconnect otomatis, subscribe ulang `sparc/nuel/command` tiap reconnect.
 - [ ] Publish `TELEMETRY` berkala (1–2 dtk) ke `sparc/nuel/telemetry` dengan **semua** field wajib.
-- [ ] Publish event khusus saat terjadi: `PACKAGE_DEPOSITED`, `PACKAGE_REMOVED`, `LOCK_CHANGED`,
-      `TAMPER_ALERT` (dengan `tamper_alert: true`), `PIN_WRONG`.
+- [ ] Publish event khusus saat terjadi: `PACKAGE_DEPOSITED`, `PACKAGE_REMOVED`, `LOCKED`,
+      `UNLOCK_KEYPAD`, `UNLOCK_DASHBOARD`, `TAMPER_ALERT` (dengan `tamper_alert: true`), `PIN_WRONG`.
+      `LOCK_CHANGED` sudah tidak dipakai.
+- [ ] Latch `tamper_alert: true` di setiap pesan sejak `TAMPER_ALERT` sampai `MUTE_ALARM` atau kabinet
+      dibuka; pesan yang mengakhirinya sudah membawa `false` (lihat "Siklus alarm tamper" di `docs/CONTRACT.md`).
 - [ ] `status_kunci` hanya `"LOCKED"`/`"UNLOCKED"` (bukan `TERKUNCI`/`TERBUKA`), `tamper_alert` boolean JSON.
-- [ ] Tangani perintah `{"command": "LOCK"|"UNLOCK"|"TARE"|"MUTE_ALARM"}`; balas `LOCK_CHANGED` setelah LOCK/UNLOCK.
+- [ ] Tangani perintah `{"command": "LOCK"|"UNLOCK"|"TARE"|"MUTE_ALARM"}`; kirim `LOCKED` setelah LOCK dan `UNLOCK_DASHBOARD` setelah UNLOCK (PIN benar di keypad kirim `UNLOCK_KEYPAD`).
 - [ ] Uji dengan backend lokal + `python scripts/e2e_mqtt.py` dan lihat log backend untuk payload yang ditolak.

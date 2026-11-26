@@ -108,8 +108,14 @@ def test_saved_events_are_saved(event):
 
 def test_saved_events_match_contract():
     assert main.SAVED_EVENTS == {
-        "PACKAGE_DEPOSITED", "PACKAGE_REMOVED", "LOCK_CHANGED", "TAMPER_ALERT", "PIN_WRONG"
+        "PACKAGE_DEPOSITED", "PACKAGE_REMOVED", "LOCKED", "UNLOCK_KEYPAD",
+        "UNLOCK_DASHBOARD", "TAMPER_ALERT", "PIN_WRONG",
     }
+
+
+def test_legacy_lock_changed_not_saved_without_flag():
+    # LOCK_CHANGED sudah diganti LOCKED / UNLOCK_KEYPAD / UNLOCK_DASHBOARD.
+    assert not main.should_save(main.TelemetryPayload.model_validate(make(event="LOCK_CHANGED")))
 
 
 def test_telemetry_not_saved():

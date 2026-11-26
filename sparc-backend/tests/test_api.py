@@ -185,7 +185,7 @@ def test_db_session_forced_utc():
 
 
 def test_logs_waktu_in_wib(client, fake_db):
-    fake_db.rows = [{"id": 7, "event_type": "LOCK_CHANGED", "tamper_alert": 0,
+    fake_db.rows = [{"id": 7, "event_type": "LOCKED", "tamper_alert": 0,
                      "waktu": datetime(2026, 11, 15, 8, 0, 0)}]
     row = client.get("/api/logs").json()["data"][0]
     assert row["waktu"] == "2026-11-15T15:00:00+07:00"

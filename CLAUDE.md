@@ -31,7 +31,8 @@ Jangan berhenti untuk minta izin. Berhenti hanya kalau semua "Kriteria Selesai" 
 
 - `status_kunci`: hanya `"LOCKED"` atau `"UNLOCKED"`.
 - `tamper_alert`: boolean (`true`/`false`). Backend juga harus menerima `0/1` dan string `"0"/"1"/"true"/"false"` dengan benar (string `"0"` = false).
-- `event` yang DISIMPAN ke database: `PACKAGE_DEPOSITED`, `PACKAGE_REMOVED`, `LOCK_CHANGED`, `TAMPER_ALERT`, `PIN_WRONG`.
+- `event` yang DISIMPAN ke database: `PACKAGE_DEPOSITED`, `PACKAGE_REMOVED`, `LOCKED`, `UNLOCK_KEYPAD`, `UNLOCK_DASHBOARD`, `TAMPER_ALERT`, `PIN_WRONG`. (`LOCKED`/`UNLOCK_KEYPAD`/`UNLOCK_DASHBOARD` menggantikan `LOCK_CHANGED`; diputuskan Lead 2026-11-26, lihat `docs/designs/sparc-dashboard-demo-scenes.md`.)
+- `tamper_alert` di-latch firmware: tetap `true` di setiap pesan sejak `TAMPER_ALERT` sampai `MUTE_ALARM` atau kabinet dibuka (siklus lengkap di `docs/CONTRACT.md`).
 - `event` `TELEMETRY` = update periodik untuk tampilan real-time, TIDAK disimpan.
 - Field opsional `save_log` (bool): kalau `true`, simpan apa pun event-nya. Kalau `false`, jangan simpan.
 - Aturan simpan: `save_log` true, ATAU (`save_log` tidak ada DAN event ada di daftar event yang disimpan).
