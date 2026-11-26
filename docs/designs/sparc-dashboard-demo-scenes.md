@@ -454,3 +454,343 @@ No blocking findings remain. The 14 open minor finding(s) below are recorded for
 
 > Open Question 1 and the Distribution Plan still mention envkit.
 <!-- gstack:office-hours:concerns:end -->
+
+# Eng Review (/plan-eng-review, 2026-11-26)
+
+Target: `docs/designs/sparc-dashboard-demo-scenes.md` (this design doc, as approved in commit 31bef41).
+The plan above is unchanged; review records follow.
+
+## Scope record
+
+feature answers: none proposed (no cuts or deferrals offered); structure: A (Original arrangement, D1 answer 2026-11-26); accepted scope: all F1 to F10, the F6 contract change and the tamper lifecycle across 14 files (dashboard 6, backend 3, docs 5 including new docs/FEATURES.md), 0 new classes or services; pending remedies: none.
+Scope Challenge result: scope accepted as-is.
+Scope update after D7: 16 files (dashboard 8 with new scene-logic.js and tests/scene-logic.test.mjs, backend 3, docs 5); still 0 new services. Not a scope reduction.
+
+## Decision ledger
+
+### R1: Keep the stored-event list in sync across backend, dashboard and tests
+Finding: 1, INFORMATIONAL, 8/10, sparc-dashboard/app.js:8 (also main.py:80, index.html:36, tests/test_payload.py:111), reviewer: Claude (plan-eng-review)
+Plan baseline: original proposal: F6 edits every hard-coded list by hand from a checklist (design doc, Contract change section)
+Runtime evidence: four independent copies exist today (app.js:8 SAVED_EVENTS, index.html:36 filter option, main.py:80 SAVED_EVENTS, test_payload.py:111 expected set); nothing checks they agree
+Comparison grid:
+| Choice | Current | A | B | C |
+|---|---|---|---|---|
+| R1 list sync | manual checklist | pytest sync test reads app.js and index.html and compares to main.SAVED_EVENTS | backend serves the list (GET /api/events), dashboard builds SAVED_EVENTS and filter from it | manual checklist (unchanged) |
+| R2 API_BASE per environment | single value, pending | pending | pending | pending |
+Question D2:
+D2 — How do we stop the event list drifting between files?
+Project/branch/task: SPARC on master, reviewing docs/designs/sparc-dashboard-demo-scenes.md (F6 contract change).
+ELI10: The list of events that get saved is typed out separately in the backend (main.py:80), the dashboard (app.js:8), the filter dropdown (index.html:36) and a test. F6 renames events in all of them by hand. If one copy is missed, the dashboard silently stops refreshing the log for unlock events, and nobody notices until the demo.
+Stakes if we pick wrong: a missed copy breaks scene 3 (unlock source) or the filter with no error, possibly on demo day.
+Recommendation: A because one small test turns a silent demo-day bug into a red pytest run, with no new API or runtime dependency.
+Completeness: A=9/10, B=9/10, C=5/10
+Pros / cons:
+A) Sync test (recommended)
+  ✅ pytest fails the moment app.js, index.html and main.py disagree on the event list
+  ✅ No new endpoint, no change to how the dashboard loads (human: ~1h / CC: ~10min)
+  ❌ The test parses JS/HTML text with a regex, so a big reformat of those files can break it
+B) Backend serves the list
+  ✅ Only one real copy: the dashboard builds SAVED_EVENTS and the filter from GET /api/events
+  ✅ Renaming an event later means editing main.py only; the dashboard follows automatically
+  ❌ New API endpoint and contract; the filter is empty when the backend is asleep or down (human: ~3h / CC: ~25min)
+C) Manual checklist
+  ✅ Nothing new to build; the F6 checklist already lists every file
+  ✅ No text-parsing test that could break on an unrelated reformat of app.js
+  ❌ Nothing catches a missed copy; the failure is silent
+Net: a 10-minute test versus a new endpoint versus trusting the checklist.
+Header: Event list
+Options:
+A) Sync test (recommended)
+Add a pytest in sparc-backend/tests that reads sparc-dashboard/app.js SAVED_EVENTS and the index.html filter options and asserts they equal main.SAVED_EVENTS. Fails CI/local runs on drift. Human ~1h / CC ~10min. Risk: regex on JS/HTML text.
+B) Backend serves the list
+Add GET /api/events returning the saved events; app.js builds SAVED_EVENTS and the filter from it at page load. One source of truth, but a new API contract and an empty filter if the backend is down. Human ~3h / CC ~25min.
+C) Manual checklist
+Keep the plan as written: edit each copy by hand from the F6 checklist. No new work, no protection against a missed copy.
+
+State: approved
+Actual answer: B) Backend serves the list (D2 answer, 2026-11-26)
+Accepted scope: add GET /api/events in sparc-backend/main.py returning the stored-event list (from SAVED_EVENTS), with tests; sparc-dashboard/app.js builds its SAVED_EVENTS and the index.html filter options from it at page load instead of hard-coding them; document the endpoint in docs/CONTRACT.md and the backend README. Accepted consequence: the filter has no event options while the backend is asleep or down. LABEL_EVENT (Indonesian labels) stays in app.js.
+History: none
+
+### R2: Choose the backend address per environment
+Finding: 2, INFORMATIONAL, 7/10, sparc-dashboard/config.js:4, reviewer: Claude (plan-eng-review)
+Plan baseline: original proposal: edit `API_BASE` in config.js for each environment (Distribution Plan)
+Runtime evidence: config.js:4 `API_BASE: 'http://localhost:8000',` is the only value; envkit local, static deploy and tunnel each need a different one
+Comparison grid:
+| Choice | Current | A | B | C |
+|---|---|---|---|---|
+| R1 list sync | approved B (D2) | approved B (D2) | approved B (D2) | approved B (D2) |
+| R2 API_BASE per environment | one hard-coded value, edited by hand | config.js picks the value from the page's hostname (localhost or *.test → local backend, otherwise the deployed backend), plus an optional ?api= override for tunnel URLs | keep one value; document the edit per environment | static host generates config.js at deploy time from an environment variable |
+Question D3:
+D3 — How should the dashboard find its backend in each environment?
+Project/branch/task: SPARC on master, reviewing docs/designs/sparc-dashboard-demo-scenes.md (Distribution Plan).
+ELI10: The dashboard has one backend address written in config.js (localhost:8000). Your plan runs it in three places: envkit on each laptop, a deployed static site for the examiners' phones, and maybe a tunnel. If someone commits the localhost address and the static host deploys it, every phone at the demo loads the page but shows no logs.
+Stakes if we pick wrong: the examiners' phones show an empty log table on demo day because config.js still points at a laptop.
+Recommendation: A because the right address is chosen automatically from where the page is opened, so no one has to remember an edit before each deploy.
+Completeness: A=9/10, B=6/10, C=8/10
+Pros / cons:
+A) Pick by hostname (recommended)
+  ✅ localhost or *.test uses the local backend, the deployed site uses the deployed backend, with no edit
+  ✅ A ?api=<url> override covers a quick-tunnel URL without a commit (human: ~1h / CC: ~10min)
+  ❌ The deployed backend URL is still written in config.js and must be updated if hosting changes
+B) Keep one value
+  ✅ Nothing new; the Distribution Plan already says to set API_BASE per environment
+  ✅ One obvious place to look when the address is wrong
+  ❌ Easy to commit and deploy the localhost value; the failure only shows on the phones
+C) Generate at deploy time
+  ✅ The deployed address lives in the static host's settings, not in the repo
+  ✅ Works for any host that supports a build command (Netlify, Vercel)
+  ❌ Adds a build step and host-specific setup; GitHub Pages needs a workflow for it (human: ~3h / CC: ~30min)
+Net: a small automatic switch versus a manual step versus a deploy-time build.
+Header: Backend URL
+Options:
+A) Pick by hostname (recommended)
+config.js chooses API_BASE from location.hostname: localhost, 127.0.0.1 or *.test → local backend; any other host → the deployed backend URL; ?api=<url> overrides it (for tunnels). Human ~1h / CC ~10min. The deployed URL still lives in config.js.
+B) Keep one value
+Keep the plan: edit API_BASE in config.js by hand for each environment. No new code; risk of deploying the localhost value.
+C) Generate at deploy time
+The static host writes config.js during its build from an environment variable. No URL in the repo, but adds a build step per host. Human ~3h / CC ~30min.
+
+State: approved
+Actual answer: A) Pick by hostname (D3 answer, 2026-11-26)
+Accepted scope: sparc-dashboard/config.js chooses API_BASE from location.hostname: localhost, 127.0.0.1 or a *.test host → the local backend address; any other host → the deployed backend URL written in config.js; a ?api=<url> query parameter overrides both (for tunnel URLs). Document it in readme_sparc_dashboard.md and the Distribution Plan. The deployed URL must still be updated in config.js if hosting changes.
+History: none
+
+### R3: Unlock source on page load when it is older than the last 30 logs
+Finding: CQ-2, INFORMATIONAL, 7/10, sparc-dashboard/app.js:160, reviewer: Claude (plan-eng-review)
+Plan baseline: original proposal: on page load, take the source from the newest UNLOCK_* or LOCKED row in /api/logs (design doc, Contract change section)
+Runtime evidence: app.js:160 fetches `/api/logs?limit=${LOG_LIMIT}` with LOG_LIMIT 30 (config.js); /api/logs accepts one event_type per call (test_api.py:111)
+Comparison grid:
+| Choice | Current | A | B | C |
+|---|---|---|---|---|
+| R1 list sync | approved B (D2) | approved B (D2) | approved B (D2) | approved B (D2) |
+| R2 API_BASE | approved A (D3) | approved A (D3) | approved A (D3) | approved A (D3) |
+| R3 source lookup | newest lock row within last 30 logs; unspecified when absent | 3 small requests (event_type=LOCKED, UNLOCK_KEYPAD, UNLOCK_DASHBOARD, limit=1 each), newest id wins | keep the 30-row window; show no source when none is in it | backend accepts several event types in one event_type parameter; one request |
+| R4 toast text | pending | pending | pending | pending |
+| R5 PIN counter | pending | pending | pending | pending |
+Question D4:
+D4 — How does a phone that opens mid-demo find out who unlocked?
+Project/branch/task: SPARC on master, reviewing docs/designs/sparc-dashboard-demo-scenes.md (F6 unlock source).
+ELI10: When an examiner opens the QR link late, the lock card has to show "Terbuka, via keypad" from the logs, because live messages don't say who unlocked. The page only loads the last 30 logs. After a busy rehearsal with many package and PIN events, the last unlock can be older than that, so the card would show no source.
+Stakes if we pick wrong: scene 3 looks broken on exactly the phones you want to impress.
+Recommendation: A because it always finds the real last unlock with the API that already exists, at the cost of three tiny requests on page load.
+Completeness: A=10/10, B=6/10, C=10/10
+Pros / cons:
+A) Three filtered requests (recommended)
+  ✅ Always finds the newest lock or unlock row, however many other events came after it
+  ✅ Uses the existing event_type filter; no backend change (human: ~1h / CC: ~10min)
+  ❌ Three extra small requests per page load, slower on a sleepy free-tier backend
+B) Keep the 30-row window
+  ✅ No extra requests; uses the logs the page already loads
+  ✅ Simplest code: scan the rows already in memory
+  ❌ After 30+ other events the card shows no source on late-joining phones
+C) Multi-type filter in the backend
+  ✅ One request finds the newest lock or unlock row
+  ✅ Reusable for other dashboard needs that filter several event types
+  ❌ Changes the /api/logs contract and its tests (human: ~2h / CC: ~20min)
+Net: three tiny requests versus a possible blank source versus an API change.
+Header: Unlock source
+Options:
+A) Three filtered requests (recommended)
+On page load, call /api/logs?event_type=LOCKED&limit=1, ...UNLOCK_KEYPAD&limit=1 and ...UNLOCK_DASHBOARD&limit=1 in parallel and use the row with the highest id. No backend change. Human ~1h / CC ~10min.
+B) Keep the 30-row window
+Use the newest lock or unlock row among the 30 logs already loaded; show no source when there is none. No extra requests; can be blank after busy rehearsals.
+C) Multi-type filter in the backend
+Let /api/logs take several event types (e.g. event_type=LOCKED,UNLOCK_KEYPAD,UNLOCK_DASHBOARD) and fetch with limit=1. One request, but an API contract change with tests. Human ~2h / CC ~20min.
+
+State: approved
+Actual answer: A) Three filtered requests (D4 answer, 2026-11-26)
+Accepted scope: on page load app.js requests /api/logs?event_type=LOCKED&limit=1, event_type=UNLOCK_KEYPAD&limit=1 and event_type=UNLOCK_DASHBOARD&limit=1 in parallel and takes the row with the highest id as the lock-card source; no backend change. If all three fail or return nothing, the card shows no source.
+History: none
+
+### R4: Toast text for each stored event
+Finding: CQ-3, INFORMATIONAL, 6/10, design doc F1 row ("Paket masuk, +1.2 kg" is the only defined text), reviewer: Claude (plan-eng-review)
+Plan baseline: original proposal: F1 shows a toast for any stored event; only the deposit text is defined; weight delta is against "the previous stored row"
+Runtime evidence: no toast exists yet; app.js:93 already detects stored events (`SAVED_EVENTS.includes(data.event)`)
+Comparison grid:
+| Choice | Current | A | B |
+|---|---|---|---|
+| R1 list sync | approved B (D2) | approved B (D2) | approved B (D2) |
+| R2 API_BASE | approved A (D3) | approved A (D3) | approved A (D3) |
+| R3 source lookup | approved A (D4) | approved A (D4) | approved A (D4) |
+| R4 toast text | deposit only, others undefined | one toast per stored event with fixed texts (deposit +x kg, removal -x kg, LOCKED "Kabinet terkunci", UNLOCK_KEYPAD/UNLOCK_DASHBOARD "Dibuka via keypad/dashboard", TAMPER_ALERT "Peringatan tamper!", PIN_WRONG "PIN salah"); delta = berat_g minus the newest row held before the event arrived, total when none | toasts only for PACKAGE_DEPOSITED and PACKAGE_REMOVED with the same delta rule; other scenes rely on their own cards and banner |
+| R5 PIN counter | pending | pending | pending |
+Question D5:
+D5 — Which events show a toast, and with what text?
+Project/branch/task: SPARC on master, reviewing docs/designs/sparc-dashboard-demo-scenes.md (F1 toast).
+ELI10: The plan says every saved event pops up a short message, but only writes the text for "Paket masuk". Without fixed texts, two teammates will write different messages, and examiners see inconsistent wording. The weight change also needs a clear rule: compare with the newest log the page had before the event arrived.
+Stakes if we pick wrong: inconsistent or missing feedback in scenes 2 to 4, or duplicate noise next to the alarm banner.
+Recommendation: A because every scene then gets the same kind of visible feedback, and the exact texts go straight into docs/FEATURES.md for your script.
+Completeness: A=9/10, B=7/10
+Pros / cons:
+A) Toast for every event (recommended)
+  ✅ Each of the five scenes shows a short message, so examiners always see that the event landed
+  ✅ Texts are fixed up front and copied into docs/FEATURES.md for your demo story (human: ~1h / CC: ~10min)
+  ❌ During tamper the toast and the alarm banner appear at once, which is a bit busy
+B) Package events only
+  ✅ Fewer pop-ups; the lock card, PIN counter and alarm banner already react in their scenes
+  ✅ Less text to translate and keep consistent
+  ❌ Scenes 2 and 3 give no short confirmation message, only the card changes
+Net: consistent feedback for every scene versus fewer pop-ups.
+Header: Toast text
+Options:
+A) Toast for every event (recommended)
+One toast per stored event with fixed texts: "Paket masuk, +x kg", "Paket diambil, -x kg", "Kabinet terkunci", "Dibuka via keypad" / "Dibuka via dashboard", "Peringatan tamper!", "PIN salah". Delta = berat_g minus the newest log held before the event; total when none. Human ~1h / CC ~10min.
+B) Package events only
+Toasts only for "Paket masuk, +x kg" and "Paket diambil, -x kg", same delta rule. Lock, PIN and tamper scenes rely on their cards, counter and banner.
+
+State: approved
+Actual answer: B) Package events only (D5 answer, 2026-11-26)
+Accepted scope: toasts only for PACKAGE_DEPOSITED ("Paket masuk, +x kg") and PACKAGE_REMOVED ("Paket diambil, -x kg"); x = berat_g of the event minus berat_g of the newest log the page held before the event arrived, shown as the total when there is none. LOCKED, UNLOCK_*, TAMPER_ALERT and PIN_WRONG show no toast; scenes 2 to 4 rely on the PIN counter, lock card and alarm banner. The F1 row "any stored event" narrows to package events.
+History: none
+
+### R5: Wrong-PIN counter reset and late-joining phones
+Finding: CQ-4, INFORMATIONAL, 6/10, design doc F5 row ("reset by the next unlock"), reviewer: Claude (plan-eng-review)
+Plan baseline: original proposal: F5 counts PIN_WRONG live and resets "by the next unlock"
+Runtime evidence: no counter exists yet; the page loads the last 30 logs at app.js:160 (newest first, ORDER BY id DESC in main.py)
+Comparison grid:
+| Choice | Current | A | B |
+|---|---|---|---|
+| R1 list sync | approved B (D2) | approved B (D2) | approved B (D2) |
+| R2 API_BASE | approved A (D3) | approved A (D3) | approved A (D3) |
+| R3 source lookup | approved A (D4) | approved A (D4) | approved A (D4) |
+| R4 toast text | approved B (D5) | approved B (D5) | approved B (D5) |
+| R5 PIN counter | resets on "next unlock", live only | resets on UNLOCK_KEYPAD or UNLOCK_DASHBOARD; on page load it counts PIN_WRONG rows newer than the newest unlock among the loaded logs | resets on UNLOCK_KEYPAD or UNLOCK_DASHBOARD; live only, phones that join mid-scene start at 0 |
+Question D6:
+D6 — Should a phone that joins mid-scene show the wrong-PIN count so far?
+Project/branch/task: SPARC on master, reviewing docs/designs/sparc-dashboard-demo-scenes.md (F5 PIN counter).
+ELI10: The warning "PIN salah (2x)" counts wrong PINs until the cabinet is unlocked (from the keypad or the dashboard). An examiner who scans the QR code after the first wrong PIN would see a different count than your laptop, unless the page counts the wrong PINs already in the logs when it opens.
+Stakes if we pick wrong: the counter disagrees between your screen and the examiners' phones during scene 2.
+Recommendation: A because every screen then shows the same number, using logs the page already loads.
+Completeness: A=9/10, B=7/10
+Pros / cons:
+A) Seed from logs (recommended)
+  ✅ Every phone shows the same count, even one opened in the middle of scene 2
+  ✅ Uses the 30 logs already loaded; no extra request (human: ~45min / CC: ~10min)
+  ❌ If more than 30 events happened since the last unlock, the seeded count can be too low
+B) Live only
+  ✅ Simplest logic: count PIN_WRONG messages after the page opened
+  ✅ No dependence on the log window size
+  ❌ Late-joining phones show 0 while your screen shows 2
+Net: consistent counts across screens versus simpler live-only logic.
+Header: PIN counter
+Options:
+A) Seed from logs (recommended)
+Reset on UNLOCK_KEYPAD or UNLOCK_DASHBOARD. On page load, count PIN_WRONG rows newer than the newest unlock row among the loaded logs, then keep counting live. Human ~45min / CC ~10min.
+B) Live only
+Reset on UNLOCK_KEYPAD or UNLOCK_DASHBOARD. Count only PIN_WRONG messages received after the page opened; late phones start at 0.
+
+State: approved
+Actual answer: A) Seed from logs (D6 answer, 2026-11-26)
+Accepted scope: the PIN counter resets on UNLOCK_KEYPAD or UNLOCK_DASHBOARD; on page load it counts the PIN_WRONG rows newer than the newest unlock row among the loaded logs (30), then keeps counting live. Accepted limit: the seeded count can be too low when more than 30 events happened since the last unlock.
+History: none
+
+### R6: How to test the dashboard logic and protect the behavior it rewrites
+Finding: T-1, CRITICAL (regression rule), 8/10, sparc-dashboard/app.js:90 and app.js:93 (rewritten by F1, F2, F5, F6, D2 to D6), reviewer: Claude (plan-eng-review)
+Plan baseline: original proposal: Success Criteria rely on `pytest` for the backend and live rehearsal for the dashboard; no dashboard tests are planned
+Runtime evidence: no JS test files exist (git ls-files); app.js:90 toggles the tamper banner and app.js:93 decides log reloads, both untested; node v24.14.0 is installed (`node --test` needs no dependency)
+Regression contract to preserve: a stored event (per the D2 list or save_log true) triggers one debounced log reload and a non-stored event does not; tamper_alert true shows the banner and false hides it; keBoolean keeps reading "0", 0 and false as false.
+Comparison grid:
+| Choice | Current | A | B |
+|---|---|---|---|
+| R1 to R5 | approved (D2 to D6) | unchanged | unchanged |
+| R6 dashboard tests | none | move the decision logic (API_BASE pick, stored-event check, tamper latch and mute, unlock-source pick, PIN counter and seed, toast delta) into a new sparc-dashboard/scene-logic.js of plain functions; app.js keeps the DOM and MQTT wiring; unit tests in sparc-dashboard/tests/scene-logic.test.mjs run with `node --test`, including the regression contract; scene-logic.js is added to index.html and sw.js STATIC_FILES (one more file than the 14 in D1) | no unit tests; cover the regression contract and new behavior with a scripted /qa rehearsal: scripts/e2e_mqtt.py-style publisher sends each scene's messages while /qa checks the dashboard on desktop and phone width |
+Question D7:
+D7 — How should the dashboard's new logic and its current behavior be tested?
+Project/branch/task: SPARC on master, reviewing docs/designs/sparc-dashboard-demo-scenes.md (Test review).
+ELI10: The dashboard has no tests at all. The plan rewrites two things that work today: reloading the log when a saved event arrives, and showing the tamper banner. It also adds new rules (mute that stays muted, who unlocked, PIN count, weight change). Without tests, a teammate's change can quietly break a scene, and you find out during the demo.
+Stakes if we pick wrong: a broken alarm or log reload is discovered on demo day instead of on the teammate's laptop.
+Recommendation: A because plain-function unit tests catch every rule in seconds on each laptop, while the Week 4 /qa rehearsal still covers the full scenes.
+Completeness: A=9/10, B=7/10
+Pros / cons:
+A) Unit-test scene logic (recommended)
+  ✅ Every rule (latch, mute, source, PIN seed, delta, API_BASE) gets a fast test that runs with plain `node --test`
+  ✅ app.js stays small: DOM and MQTT only, so teammates edit rules in one file (human: ~4h / CC: ~30min)
+  ❌ One more file (scene-logic.js) than the 14 approved in D1, and it must be listed in sw.js
+B) Scripted /qa rehearsal only
+  ✅ Tests the real page, real MQTT messages and phone width, exactly what examiners see
+  ✅ No new file; app.js stays one file as today
+  ❌ Slow and needs the broker online; edge cases (mute re-arm, 30-row seed) are hard to hit by hand
+Net: fast rule-level tests plus one file versus slower end-to-end checks only.
+Header: Dashboard tests
+Options:
+A) Unit-test scene logic (recommended)
+New sparc-dashboard/scene-logic.js with plain functions for the rules; app.js keeps DOM/MQTT wiring; tests in sparc-dashboard/tests/scene-logic.test.mjs with `node --test`, including the regression contract. Add scene-logic.js to index.html and sw.js. Human ~4h / CC ~30min. 15 files instead of 14.
+B) Scripted /qa rehearsal only
+No unit tests. A publisher script sends each scene's MQTT messages while /qa checks the dashboard on desktop and phone width, including the regression contract. No new file; edge cases are harder to hit.
+
+State: approved
+Actual answer: A) Unit-test scene logic (D7 answer, 2026-11-26)
+Accepted scope: new sparc-dashboard/scene-logic.js with plain functions for API_BASE pick, stored-event check, tamper latch and per-phone mute, unlock-source pick, PIN counter reset and seed, and toast delta; app.js keeps DOM and MQTT wiring and calls them; tests in sparc-dashboard/tests/scene-logic.test.mjs run with `node --test` and include the regression contract above; scene-logic.js is loaded in index.html (before app.js) and listed in sw.js STATIC_FILES with a CACHE version bump.
+History: none
+
+### R7: Log reload must not depend on the backend being awake (outside voice 1)
+Finding: OV-1, HIGH, 8/10, sparc-dashboard/app.js:93, reviewer: outside voice (Claude subagent)
+State: approved
+Actual answer: A) Any non-TELEMETRY (D8 answer, 2026-11-26)
+Accepted scope: a message triggers the debounced log reload when `save_log` is true, or when `save_log` is absent and `event !== 'TELEMETRY'`. The event filter is built from the `LABEL_EVENT` keys merged with `GET /api/events`, so it is never empty. This amends R1 (the filter is no longer empty when the backend is down) and the R6 regression contract (stored-event check = the rule above).
+History: amends R1, R6
+
+### R8: Phones that sleep or background the tab (outside voice 2)
+Finding: OV-2, HIGH, 8/10, sparc-dashboard/app.js (MQTT connect and muatLogs), reviewer: outside voice
+State: approved
+Actual answer: A) Resync + Wake Lock (D9 answer, 2026-11-26)
+Accepted scope: on `visibilitychange` to visible, re-run the log load, the R3 unlock-source fetch and the R5 PIN seed. Request a screen Wake Lock while the page is visible, where supported (ignore failures). docs/FEATURES.md tells examiners to keep the screen open.
+History: none
+
+### R9: PIN seed bound and toast delta source (outside voice 3 and 4)
+Finding: OV-3 and OV-4, MEDIUM, 7/10, design R4 and R5, reviewer: outside voice
+State: approved
+Actual answer: A) Tighten both (D10 answer, 2026-11-26)
+Accepted scope: the PIN seed counts only PIN_WRONG rows whose id is greater than the newest unlock id found by R3 (all 30 loaded rows when R3 found none). FEATURES.md adds a pre-demo step: unlock once after rehearsal. The toast delta compares against the last package event's `berat_g` kept in memory, seeded from the newest PACKAGE_* row in the loaded logs; with none, the toast shows the total. Two more unit tests in scene-logic.test.mjs.
+History: amends R4, R5
+
+### R10: Alarm sound comes from the cabinet buzzer only (D11a)
+Finding: OV-6, MEDIUM, 7/10, design F2 and F3, reviewer: outside voice, reframed by the owner (the cabinet has a passive buzzer)
+State: approved
+Actual answer: A) Buzzer only (D11a answer, 2026-11-26)
+Accepted scope: the firmware's passive buzzer is the only alarm sound; MUTE_ALARM or an unlock silences it. Every dashboard shows the pulsing banner while `tamper_alert` is true. Dropped: `assets/alarm.mp3`, F3 (sound enable chip), the per-phone mute and any audio code. scene-logic.js no longer needs mute state; R6's "tamper latch and per-phone mute" becomes "tamper banner from tamper_alert".
+History: amends F2, F3, R6
+
+### R11: Module format, load order and tamper row style (D11b)
+Finding: OV-5 and OV-8, MEDIUM/LOW, 8/10, sparc-dashboard/config.js:4 and app.js:139, reviewer: outside voice
+State: approved
+Actual answer: A) Accept both (D11b answer, 2026-11-26)
+Accepted scope: scene-logic.js holds the pure API_BASE pick and loads before config.js (order: scene-logic.js, config.js, app.js); config.js calls it. scene-logic.js is a classic script that ends with `if (typeof module !== 'undefined') module.exports = {...}; else globalThis.SceneLogic = {...};`, and the .mjs test loads it with `createRequire`. Only `TAMPER_ALERT` rows get the `row-tamper` class.
+History: amends R2, R6
+
+### R12: Scene replayer not added; firmware MQTT lands early (D12)
+Finding: OV-7, MEDIUM, 6/10, roadmap weeks 3 to 4, reviewer: outside voice
+State: declined by owner
+Actual answer: owner will add firmware MQTT earlier than weeks 3 to 4 (D12 answer, 2026-11-26)
+Accepted scope: no replayer script. Scene and phone testing starts as soon as firmware MQTT publishes on the final contract; `sparc-backend/scripts/e2e_mqtt.py` stays available for ad-hoc messages.
+History: none
+
+### R13: Broker security tracked, still deferred (D13)
+Finding: S-1, HIGH (deferred by owner), public broker without auth; anyone can publish UNLOCK to sparc/nuel/command
+State: deferred, tracked in TODOS.md
+Actual answer: A) Add to TODOS.md (D13 answer, 2026-11-26)
+History: owner deferred earlier ("nanti aja")
+
+## Amended scope (after R7 to R13)
+
+15 files: dashboard 7 (app.js, config.js, index.html, style.css, sw.js, new scene-logic.js, new tests/scene-logic.test.mjs; no alarm.mp3), backend 3 (main.py, tests, README), docs 5 (CONTRACT.md, CLAUDE.md, FEATURES.md, HANDOFF.md, this doc), plus TODOS.md. Features: F1, F2 (banner only), F4 to F10. F3 dropped.
+
+## GSTACK REVIEW REPORT
+
+| Review | Trigger | Why | Runs | Status | Findings |
+|---|---|---|---|---|---|
+| Office hours | /office-hours | Design | 1 | APPROVED | design doc, 3 reviewer rounds |
+| Eng review | /plan-eng-review | Architecture and tests | 1 | CLEAR (after decisions) | 6 review + 8 outside voice; 12 resolved, 1 declined, 1 deferred |
+| Outside voice | Claude subagent (Codex not installed) | Independent challenge | 1 | FINDINGS | 8 findings, 7 changed the plan |
+| Design review | /plan-design-review | UI and phone layout | 0 | not run | recommended before Week 3 UI work |
+
+- Architecture: event list served by the backend with a local fallback (R1, R7); API_BASE by hostname (R2, R11); unlock source by three filtered requests (R3).
+- Tests: 2 of 18 paths covered today. Plan: `node --test` unit tests for every scene rule plus the regression contract (R6), test plan at ~/.gstack/projects/Levovo/leuND-master-eng-review-test-plan-20261126-125504.md.
+- Performance: no issues. Page load adds 4 small requests (/api/events and 3 x limit=1); free-tier cold start (30 to 60 s) is covered by the uptime ping and R7.
+- Failure modes covered: backend asleep (R7), phone sleeps (R8), stale rehearsal data (R9), back-to-back deposits (R9), all three unlock fetches fail (R3: no source shown). Not covered: broker outage (dashboard shows MQTT offline; no fallback, accepted).
+- NOT in scope: broker auth (TODOS.md), auto-insight engine, projector view, scene replayer, push notifications.
+- What already exists: backend validation and save rule, /api/logs with event_type filter, WIB time, PWA shell, <600px layout, scripts/e2e_mqtt.py.
+- Unresolved: 0. Deferred: 1 (broker security).
+
+VERDICT: ENG CLEARED. Ready to implement. Optional: /plan-design-review for the phone UI.
