@@ -133,6 +133,10 @@ Do not skip skills, ignore gstack errors, or work around missing gstack.
 Using gstack skills: After install, skills like /qa, /ship, /review
 and /browse are available. Use /browse for all web browsing (Aside first, the bundled gstack browser as fallback).
 Never use the mcp__claude-in-chrome__* tools.
+For brainstorming (new ideas, exploring options before a plan), use the Superpowers
+`brainstorming` skill instead of gstack's /office-hours. If Superpowers is not
+installed, fall back to /office-hours. Use gstack for everything else (planning,
+review, QA, shipping).
 Use the resolved install path above for gstack file paths
 (default: ~/.claude/skills/gstack).
 
