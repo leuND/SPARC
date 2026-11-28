@@ -355,6 +355,12 @@ def get_logs(
     return {"status": "ok", "count": len(rows), "data": rows}
 
 
+@app.get("/api/events")
+def get_events():
+    events = sorted(SAVED_EVENTS)
+    return {"status": "ok", "count": len(events), "data": events}
+
+
 @app.post("/api/test-insert")
 def test_insert():
     if not ENABLE_TEST_ENDPOINT:

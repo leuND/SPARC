@@ -132,6 +132,21 @@ def test_logs_connection_closed_on_query_error(client, fake_db, monkeypatch):
     assert fake_db.closed == before + 1
 
 
+# --- /api/events ----------------------------------------------------------
+def test_events_returns_saved_events_without_database_access(client, fake_db):
+    r = client.get("/api/events")
+    expected = sorted(main.SAVED_EVENTS)
+
+    assert r.status_code == 200
+    assert r.json() == {
+        "status": "ok",
+        "count": len(expected),
+        "data": expected,
+    }
+    assert fake_db.executed == []
+    assert fake_db.closed == 0
+
+
 def test_cors_header(client):
     r = client.get("/api/logs", headers={"Origin": "http://localhost:5500"})
     assert r.headers.get("access-control-allow-origin") in ("*", "http://localhost:5500")

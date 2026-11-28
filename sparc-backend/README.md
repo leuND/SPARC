@@ -39,6 +39,7 @@ Semua tes memakai DB & MQTT palsu (mock), jadi tidak butuh internet atau kredens
 | Method | Path | Keterangan |
 |---|---|---|
 | GET | `/` | Health check: `status`, `mqtt_connected` (bool), `db_ok` (bool, `SELECT 1`). Tidak membocorkan pesan error. |
+| GET | `/api/events` | Daftar event tersimpan dari `SAVED_EVENTS`: `{"status":"ok","count":n,"data":[...]}`. Tidak mengakses database. |
 | GET | `/api/logs?limit=30&event_type=PIN_WRONG` | `limit` 1–200 (default 30), `event_type` opsional. Respons `{"status":"ok","count":n,"data":[...]}`, urut `id` terbaru dulu. `tamper_alert` dikembalikan sebagai boolean, `waktu` sebagai ISO 8601 WIB (`+07:00`). |
 | POST | `/api/test-insert` | Hanya aktif kalau `ENABLE_TEST_ENDPOINT=true` (selain itu 404). Menyisipkan baris `event_type = "CC_TEST"`. |
 
