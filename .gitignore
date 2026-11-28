@@ -39,3 +39,10 @@ Desktop.ini
 # --- Log & sementara ---
 *.log
 *.tmp
+
+printf "\n# Local AI tooling & backups\nCLAUDE.md\n.claude/\n.github/copilot-instructions.md\n*.bak\n" >> .gitignore
+# Local AI tooling & backups
+CLAUDE.md
+.claude/
+.github/copilot-instructions.md
+*.bak
