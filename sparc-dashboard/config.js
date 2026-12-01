@@ -1,7 +1,8 @@
-// Konfigurasi dashboard SPARC. Ubah API_BASE ke URL backend produksi saat deploy
-// (mis. 'https://sparc-backend.onrender.com'), tanpa garis miring di akhir.
+// Set this to the deployed backend URL before publishing the dashboard.
+const CONFIGURED_API_BASE = 'http://localhost:8000';
+
 window.SPARC_CONFIG = {
-    API_BASE: 'http://localhost:8000',
+    API_BASE: window.SceneLogic.pickApiBase(window.location, CONFIGURED_API_BASE),
     MQTT_URL: 'wss://broker.emqx.io:8084/mqtt',
     TOPIC_TELEMETRY: 'sparc/nuel/telemetry',
     TOPIC_COMMAND: 'sparc/nuel/command',

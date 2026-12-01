@@ -1,8 +1,61 @@
 #include "config.h"
+#include <ArduinoJson.h>
+
+// [MQTT-TEMP] placeholder transport (WiFi + PubSubClient). Teammate's
+// non-blocking version replaces src/mqtt_simple.h; keep the same function names.
+#include "mqtt_simple.h"
 
 Adafruit_SH1106G display(OLED_WIDTH, OLED_HEIGHT, &Wire, OLED_RESET);
 bool oledOk = false;
 int countedMm = EMPTY_MM;
+
+// ---------------------------------------------------------------------------
+// MQTT glue (permanent): builds the CONTRACT.md payload and handles commands.
+// Only the transport in mqtt_simple.h is temporary.
+// ---------------------------------------------------------------------------
+void publishEvent(const char *event) {
+  char buf[256];
+  snprintf(buf, sizeof(buf),
+           "{\"event\":\"%s\",\"isi_persen\":%d,\"berat_g\":%.1f,"
+           "\"jumlah_paket\":%d,\"status_kunci\":\"%s\",\"tamper_alert\":%s}",
+           event, constrain(fillPerc, 0, 100), fmaxf(weightG, 0.0f),
+           packageCount, locked ? "LOCKED" : "UNLOCKED",
+           tamperAlert ? "true" : "false");
+  bool sent = mqttPublish(TOPIC_TELEMETRY, buf); // [MQTT-TEMP] transport call
+  if (strcmp(event, "TELEMETRY") != 0) {
+    Serial.printf("[MQTT] %s %s: %s\n", sent ? "sent" : "DROPPED (offline)",
+                  event, buf);
+  }
+}
+
+void tareScale();
+
+// Called by the MQTT transport for every message on TOPIC_COMMAND.
+void onMqttMessage(const char *payload, unsigned int length) {
+  JsonDocument doc;
+  if (deserializeJson(doc, payload, length)) {
+    Serial.printf("[MQTT] bad command JSON: %s\n", payload);
+    return;
+  }
+  const char *cmd = doc["command"] | "";
+
+  if (strcmp(cmd, "LOCK") == 0) {
+    locked = true;
+    publishEvent("LOCKED");
+  } else if (strcmp(cmd, "UNLOCK") == 0) {
+    locked = false;
+    tamperAlert = false; // opening the cabinet ends the tamper latch
+    publishEvent("UNLOCK_DASHBOARD");
+  } else if (strcmp(cmd, "TARE") == 0) {
+    tareScale();
+    publishEvent("TELEMETRY");
+  } else if (strcmp(cmd, "MUTE_ALARM") == 0) {
+    tamperAlert = false;
+    publishEvent("TELEMETRY");
+  } else {
+    Serial.printf("[MQTT] unknown command: %s\n", cmd);
+  }
+}
 
 float readCm(int trigPin, int echoPin) {
   digitalWrite(trigPin, LOW);
@@ -40,7 +93,11 @@ void tareScale() {
     Serial.println("HX711 not found.");
     return;
   }
+#if SIMULATE_LOADCELL
+  simWeightG = 0;
+#else
   scale.tare(10);
+#endif
   weightG = 0;
   countedG = 0;
   packageCount = 0;
@@ -52,10 +109,14 @@ void tareScale() {
 }
 
 void updateWeight() {
+#if SIMULATE_LOADCELL
+  weightG = simWeightG; // [SIM] replaces HX711 reading
+#else
   if (!scaleOk || !scale.is_ready())
     return;
   float g = scale.get_units(1);
   weightG = 0.7 * weightG + 0.3 * g;
+#endif
 }
 
 void checkPackage(bool lidOpen, int liveMm) {
@@ -77,6 +138,9 @@ void checkPackage(bool lidOpen, int liveMm) {
   }
 
   if (waitingForStabilization) {
+    // ToF read failed this tick: retry next tick instead of using garbage.
+    if (loxOk && liveMm < 0)
+      return;
     float deltaG = weightG - countedG;
     int deltaMm = countedMm - liveMm;
     int MIN_MM_CHANGE = 5;
@@ -95,6 +159,7 @@ void checkPackage(bool lidOpen, int liveMm) {
 
       Serial.printf("Package IN: +%d mm, +%.0f g. Total pkgs: %d, Fill: %d%%\n",
                     deltaMm, deltaG, packageCount, fillPerc);
+      publishEvent("PACKAGE_DEPOSITED");
     } else if (deltaMm <= -MIN_MM_CHANGE && deltaG <= -MIN_PACKAGE_G) {
       countedG = weightG;
       countedMm = liveMm;
@@ -110,6 +175,7 @@ void checkPackage(bool lidOpen, int liveMm) {
 
       Serial.printf("Package OUT: %d mm, %.0f g. %d package(s) left\n", deltaMm,
                     deltaG, packageCount);
+      publishEvent("PACKAGE_REMOVED");
     }
     waitingForStabilization = false;
   }
@@ -126,11 +192,30 @@ void handleSerial() {
     tareScale();
     return;
   }
+#if SIMULATE_LOADCELL
+  // [SIM] "+120" adds 120 g, "-120" removes 120 g, "r" resets to 0 g.
+  if (line == "r" || line == "R") {
+    simWeightG = 0;
+    Serial.println("[SIM] weight reset to 0 g");
+    return;
+  }
+  if (line[0] == '+' || line[0] == '-') {
+    simWeightG = fmaxf(simWeightG + line.toFloat(), 0.0f);
+    Serial.printf("[SIM] weight now %.0f g\n", simWeightG);
+    return;
+  }
+  Serial.println("Unknown command. t = tare, +N / -N = add/remove N grams, "
+                 "r = reset.");
+#else
   Serial.println("Unknown command. Type t to tare.");
+#endif
 }
 
-const unsigned long LID_MOVE_MS = 600;  // wait for the lid swing to finish
-const unsigned long FLAG_MOVE_MS = 500; // wait for the flag swing to finish
+// Servos are non-blocking: setLid/setFlag start the move and updateServos()
+// (called every loop) detaches them once the swing time has passed.
+static bool lidMoving = false, flagMoving = false;
+static bool lidDetachWhenDone = false;
+static unsigned long lidMoveStartMs = 0, flagMoveStartMs = 0;
 
 void setLid(bool open) {
   static int lastLid = -1;
@@ -140,9 +225,9 @@ void setLid(bool open) {
   if (!lidServo.attached())
     lidServo.attach(LID_PIN, 500, 2400);
   lidServo.write(open ? LID_OPEN : LID_CLOSED);
-  delay(LID_MOVE_MS);
-  if (!open)
-    lidServo.detach();
+  lidMoving = true;
+  lidDetachWhenDone = !open;
+  lidMoveStartMs = millis();
 }
 
 void setFlag(bool up) {
@@ -153,8 +238,29 @@ void setFlag(bool up) {
   if (!flagServo.attached())
     flagServo.attach(FLAG_PIN, 500, 2400);
   flagServo.write(up ? FLAG_UP : FLAG_DOWN);
-  delay(FLAG_MOVE_MS);
-  flagServo.detach();
+  flagMoving = true;
+  flagMoveStartMs = millis();
+}
+
+void updateServos() {
+  unsigned long now = millis();
+  if (lidMoving && now - lidMoveStartMs >= LID_MOVE_MS) {
+    lidMoving = false;
+    if (lidDetachWhenDone)
+      lidServo.detach();
+  }
+  if (flagMoving && now - flagMoveStartMs >= FLAG_MOVE_MS) {
+    flagMoving = false;
+    flagServo.detach();
+  }
+}
+
+// Only for setup(): block until both servos finished their swing.
+void waitServosIdle() {
+  while (lidMoving || flagMoving) {
+    updateServos();
+    delay(10);
+  }
 }
 
 void updateOled(int perc, int mm, bool isFull, bool isLidOpen) {
@@ -239,6 +345,10 @@ void setup() {
     Serial.printf("VL53L0X not found at 0x%02X\n", FILL_I2C_ADDR);
   }
 
+#if SIMULATE_LOADCELL
+  scaleOk = true; // [SIM] no HX711 needed
+  Serial.println("[SIM] load cell simulated. +N / -N = add/remove N grams.");
+#else
   scale.begin(HX711_DOUT, HX711_SCK);
   scaleOk = scale.wait_ready_timeout(1000);
   if (!scaleOk) {
@@ -247,6 +357,7 @@ void setup() {
     scale.set_scale(CALIBRATION_FACTOR_LC);
     scale.tare(10);
   }
+#endif
 
   ESP32PWM::allocateTimer(0);
   ESP32PWM::allocateTimer(1);
@@ -254,44 +365,74 @@ void setup() {
   ESP32PWM::allocateTimer(3);
 
   lidServo.setPeriodHertz(50);
-  lidServo.attach(LID_PIN, 500, 2400);
-
   flagServo.setPeriodHertz(50);
-  flagServo.attach(FLAG_PIN, 500, 2400);
 
+  // Boot wiggle (setup only, so blocking here is fine).
   setLid(true);
   setFlag(true);
-  delay(400);
+  waitServosIdle();
   setLid(false);
   setFlag(false);
+  waitServosIdle();
+
+  mqttSetup(); // [MQTT-TEMP] WiFi + broker (non-blocking start)
 }
 
 void loop() {
+  // Runs every pass (no delay): serial, servo timers, MQTT.
   handleSerial();
+  updateServos();
+  mqttLoop(); // [MQTT-TEMP] reconnect + incoming commands
 
-  float hand = readCm(HAND_TRIG, HAND_ECHO) - CALIBRATION_FACTOR_HC;
-  bool handDetected = (hand > 0 && hand <= HAND_CM);
+  unsigned long now = millis();
 
-  static unsigned long lastHandMs = 0;
-  if (handDetected) {
-    lastHandMs = millis();
-  }
-  bool lidOpen = handDetected || (millis() - lastHandMs < LID_CLOSE_DELAY_MS);
-  setLid(lidOpen);
-
-  int liveMm = readFillMm();
-
-  setFlag(full);
-  updateWeight();
-  checkPackage(lidOpen, liveMm);
-  if (!lidOpen && packageCount == 0) {
-    drawIdleMouth();
-  } else {
-    updateOled(fillPerc, fillMm, full, lidOpen);
+  // ---- Periodic MQTT telemetry ----
+  static unsigned long lastTelemetryMs = 0;
+  if (now - lastTelemetryMs >= TELEMETRY_MS) {
+    lastTelemetryMs = now;
+    publishEvent("TELEMETRY");
   }
 
-  Serial.printf(
-      "hand: %.1f cm|lid: %d mm|weight: %.0f g|fill: %d%%|pkgs: %d|full: %d\n",
-      hand, liveMm, weightG, fillPerc, packageCount, full);
-  delay(100);
+  // ---- Sensors / OLED tick ----
+  static unsigned long lastTickMs = 0;
+  if (now - lastTickMs >= SENSOR_TICK_MS) {
+    lastTickMs = now;
+
+    float hand = readCm(HAND_TRIG, HAND_ECHO) - CALIBRATION_FACTOR_HC;
+    bool handDetected = (hand > 0 && hand <= HAND_CM);
+
+    static unsigned long lastHandMs = 0;
+    static bool handEverSeen = false; // else the lid pops open ~5 s after boot
+    if (handDetected) {
+      lastHandMs = now;
+      handEverSeen = true;
+    }
+    bool lidOpen =
+        handDetected || (handEverSeen && now - lastHandMs < LID_CLOSE_DELAY_MS);
+    if (locked)
+      lidOpen = false; // LOCK from dashboard keeps the lid shut
+    setLid(lidOpen);
+
+    int liveMm = readFillMm();
+
+    setFlag(full);
+    updateWeight();
+    checkPackage(lidOpen, liveMm);
+    if (!lidOpen && packageCount == 0) {
+      drawIdleMouth();
+    } else {
+      updateOled(fillPerc, fillMm, full, lidOpen);
+    }
+
+    static unsigned long lastDebugMs = 0;
+    if (now - lastDebugMs >= DEBUG_PRINT_MS) {
+      lastDebugMs = now;
+      Serial.printf("hand: %.1f cm|lid: %d mm|weight: %.0f g|fill: %d%%|pkgs: "
+                    "%d|full: %d|lock: %d|mqtt: %d\n",
+                    hand, liveMm, weightG, fillPerc, packageCount, full, locked,
+                    mqttConnected());
+    }
+  }
+
+  delay(1); // yield to WiFi/RTOS
 }

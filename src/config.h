@@ -45,6 +45,23 @@ const unsigned long SETTLE_MS = 2000; // lid closed this long before weighing
 const unsigned long LID_CLOSE_DELAY_MS =
     5000; // keep lid open this long after hand leaves
 
+// ---------- Simulation ----------
+// 1 = load cell is simulated (no HX711 needed). Control it from the serial
+// monitor: "+100" adds 100 g, "-100" removes 100 g, "r" resets to 0 g.
+// 0 = use the real HX711.
+#define SIMULATE_LOADCELL 1
+
+// ---------- Timing ----------
+const unsigned long SENSOR_TICK_MS = 100; // sensors + OLED refresh period
+const unsigned long DEBUG_PRINT_MS = 500; // serial status line period
+const unsigned long LID_MOVE_MS = 600;    // lid swing time (non-blocking)
+const unsigned long FLAG_MOVE_MS = 500;   // flag swing time (non-blocking)
+
+// ---------- MQTT topics / timing (see docs/CONTRACT.md) ----------
+const char TOPIC_TELEMETRY[] = "sparc/nuel/telemetry";
+const char TOPIC_COMMAND[] = "sparc/nuel/command";
+const unsigned long TELEMETRY_MS = 2000; // periodic TELEMETRY event
+
 Servo lidServo;
 Servo flagServo;
 Adafruit_VL53L0X lox = Adafruit_VL53L0X();
@@ -60,3 +77,13 @@ float weightG = 0;      // smoothed weight in the box, in grams
 float countedG = 0;     // weight already accounted for by counted packages
 float lastPackageG = 0; // weight of the most recent package
 int packageCount = 0;
+
+// Logical lock state (dashboard LOCK / UNLOCK). While locked the lid stays shut.
+bool locked = false;
+// Tamper latch (CONTRACT.md "Siklus alarm tamper"). Nothing triggers it yet:
+// there is no tamper sensor / keypad / buzzer wired up. MUTE_ALARM clears it.
+bool tamperAlert = false;
+
+#if SIMULATE_LOADCELL
+float simWeightG = 0; // simulated weight, changed via serial commands
+#endif
