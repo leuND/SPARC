@@ -26,69 +26,117 @@
             <button id="btn-mute" type="button" class="btn-danger">Matikan Alarm</button>
         </div>
 
-        <section class="toolbar">
-            <div class="filter-group">
-                <label for="filter-event">Aktivitas:</label>
-                <select id="filter-event">
-                    <option value="">Semua Aktivitas</option>
-                    <option value="PACKAGE_DEPOSITED">Paket Masuk</option>
-                    <option value="PACKAGE_REMOVED">Paket Diambil</option>
-                    <option value="LOCKED">Dikunci</option>
-                    <option value="UNLOCK_KEYPAD">Dibuka via Keypad</option>
-                    <option value="UNLOCK_DASHBOARD">Dibuka via Dashboard</option>
-                    <option value="TAMPER_ALERT">Peringatan Tamper</option>
-                    <option value="PIN_WRONG">PIN Salah</option>
-                </select>
-            </div>
-            <div class="action-group">
-                <button id="btn-lock" type="button" class="btn-red">Kunci</button>
-                <button id="btn-unlock" type="button" class="btn-blue">Buka Kunci</button>
-                <button id="btn-tare" type="button" class="btn-neutral">Tare</button>
-            </div>
-        </section>
+        <div class="overview">
+            <section class="panel lock-panel">
+                <div class="lock-status">
+                    <span class="lock-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                    </span>
+                    <div class="lock-text">
+                        <span>Status Kunci</span>
+                        <strong id="val-kunci" data-status="UNLOCKED">Terbuka</strong>
+                    </div>
+                </div>
+                <div class="action-group">
+                    <button id="btn-lock" type="button" class="btn-red">Kunci</button>
+                    <button id="btn-unlock" type="button" class="btn-blue">Buka Kunci</button>
+                </div>
+            </section>
 
-        <section class="summary">
-            <div class="card">
-                <span>Kapasitas Isi</span>
-                <strong id="val-isi">0%</strong>
-                <div class="progress-bg"><div id="bar-isi" class="progress-fill" style="width: 0%"></div></div>
-            </div>
-            <div class="card">
-                <span>Total Berat</span>
-                <strong id="val-berat">0.0 g</strong>
-            </div>
-            <div class="card">
-                <span>Jumlah Paket</span>
-                <strong id="val-paket">0</strong>
-            </div>
-            <div class="card">
-                <span>Status Kunci</span>
-                <strong id="val-kunci" data-status="UNLOCKED">Terbuka</strong>
-            </div>
-        </section>
-
-        <p id="status-teks" class="status-text">Memuat catatan aktivitas...</p>
-
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Aktivitas</th>
-                        <th>Isi (%)</th>
-                        <th>Berat (g)</th>
-                        <th>Paket</th>
-                        <th>Kunci</th>
-                        <th>Waktu</th>
-                    </tr>
-                </thead>
-                <tbody id="log-rows"></tbody>
-            </table>
+            <section class="panel stats">
+                <div class="stat stat-fill">
+                    <span>Kapasitas Isi</span>
+                    <strong id="val-isi">0%</strong>
+                    <div class="progress-bg"><div id="bar-isi" class="progress-fill" style="width: 0%"></div></div>
+                </div>
+                <div class="stat">
+                    <span>Berat</span>
+                    <strong id="val-berat">0.0 g</strong>
+                    <button id="btn-tare" type="button" class="btn-neutral btn-mini">Tare</button>
+                </div>
+                <div class="stat">
+                    <span>Paket</span>
+                    <strong id="val-paket">0</strong>
+                </div>
+            </section>
         </div>
+
+        <section class="activity">
+            <div class="section-head">
+                <h2 id="activity-title">Aktivitas terakhir</h2>
+                <button id="btn-activity-toggle" type="button" class="btn-link" aria-expanded="false">Lihat semua</button>
+                <p id="status-teks" class="status-text">Memuat catatan aktivitas...</p>
+            </div>
+
+            <label for="filter-event" class="visually-hidden">Filter aktivitas</label>
+            <div id="filter-chips" class="chip-grid" role="group" aria-label="Filter aktivitas">
+                <button type="button" class="chip is-active" data-value="" aria-pressed="true">
+                    <span class="chip-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+                    <span class="chip-label">Semua</span>
+                </button>
+                <button type="button" class="chip" data-value="PACKAGE_DEPOSITED" aria-pressed="false">
+                    <span class="chip-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M8 10l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+                    <span class="chip-label">Masuk</span>
+                </button>
+                <button type="button" class="chip" data-value="PACKAGE_REMOVED" aria-pressed="false">
+                    <span class="chip-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14V3M8 7l4-4 4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+                    <span class="chip-label">Diambil</span>
+                </button>
+                <button type="button" class="chip" data-value="LOCKED" aria-pressed="false">
+                    <span class="chip-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+                    <span class="chip-label">Dikunci</span>
+                </button>
+                <button type="button" class="chip" data-value="UNLOCK_KEYPAD" aria-pressed="false">
+                    <span class="chip-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h.01M12 5h.01M18 5h.01M6 12h.01M12 12h.01M18 12h.01M6 19h.01M12 19h.01M18 19h.01" stroke-width="3"/></svg></span>
+                    <span class="chip-label">Keypad</span>
+                </button>
+                <button type="button" class="chip" data-value="UNLOCK_DASHBOARD" aria-pressed="false">
+                    <span class="chip-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+                    <span class="chip-label">Dashboard</span>
+                </button>
+                <button type="button" class="chip chip-danger" data-value="TAMPER_ALERT" aria-pressed="false">
+                    <span class="chip-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18h.01"/></svg></span>
+                    <span class="chip-label">Tamper</span>
+                </button>
+                <button type="button" class="chip chip-danger" data-value="PIN_WRONG" aria-pressed="false">
+                    <span class="chip-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg></span>
+                    <span class="chip-label">PIN Salah</span>
+                </button>
+            </div>
+            <select id="filter-event" class="visually-hidden" tabindex="-1" aria-hidden="true">
+                <option value="">Semua Aktivitas</option>
+                <option value="PACKAGE_DEPOSITED">Paket Masuk</option>
+                <option value="PACKAGE_REMOVED">Paket Diambil</option>
+                <option value="LOCKED">Dikunci</option>
+                <option value="UNLOCK_KEYPAD">Dibuka via Keypad</option>
+                <option value="UNLOCK_DASHBOARD">Dibuka via Dashboard</option>
+                <option value="TAMPER_ALERT">Peringatan Tamper</option>
+                <option value="PIN_WRONG">PIN Salah</option>
+            </select>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Aktivitas</th>
+                            <th>Isi (%)</th>
+                            <th>Berat (g)</th>
+                            <th>Paket</th>
+                            <th>Kunci</th>
+                            <th>Waktu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="log-rows"></tbody>
+                </table>
+            </div>
+        </section>
     </main>
     <script src="scene-logic.js"></script>
     <script src="config.js"></script>
     <script src="app.js"></script>
+    <script src="filter-chips.js"></script>
+    <script src="activity-toggle.js"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
@@ -97,4 +145,4 @@
         }
     </script>
 </body>
-</html>
+</html>

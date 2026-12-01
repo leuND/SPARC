@@ -24,7 +24,7 @@ const LABEL_EVENT = {
 };
 
 const mqttStatus = document.querySelector('#mqtt-status');
-const tamperBanner = document.querySelector('#tamper-banner');
+const tamperBannerEl = document.querySelector('#tamper-banner'); // bukan "tamperBanner": bentrok dengan fungsi global di scene-logic.js
 const filterEvent = document.querySelector('#filter-event');
 const statusTeks = document.querySelector('#status-teks');
 const valIsi = document.querySelector('#val-isi');
@@ -94,7 +94,7 @@ client.on('message', (topic, message) => {
     valPaket.textContent = String(data.jumlah_paket || 0);
     if (data.status_kunci) tampilkanStatusKunci(data.status_kunci);
 
-    tamperBanner.classList.toggle('hidden', !keBoolean(data.tamper_alert));
+    tamperBannerEl.classList.toggle('hidden', !keBoolean(data.tamper_alert));
 
     // Hanya event yang tersimpan di DB yang perlu memicu muat ulang log.
     const disimpan = data.save_log !== undefined ? keBoolean(data.save_log) : SAVED_EVENTS.includes(data.event);
@@ -144,6 +144,7 @@ function renderTabel() {
     for (const row of hasil) {
         const tr = document.createElement('tr');
         if (keBoolean(row.tamper_alert)) tr.className = 'row-tamper';
+        tr.dataset.event = row.event_type || ''; // dipakai CSS untuk ikon baris
         const cols = [
             row.id,
             LABEL_EVENT[row.event_type] || row.event_type,
