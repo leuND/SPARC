@@ -147,7 +147,7 @@ Membaca env sebagai boolean. Nilai kosong atau tidak ada memakai default. `1/tru
 ### Konfigurasi (baris 45-73)
 - `DB_CONFIG`: kamus argumen untuk `pymysql.connect`. Host, port, user, password, nama DB dibaca dari env `TIDB_*`. `cursorclass=DictCursor` membuat hasil query berupa dict. `ssl` diaktifkan karena TiDB Cloud wajib TLS. Tiga timeout (`DB_CONNECT_TIMEOUT`, `DB_READ_TIMEOUT`, `DB_WRITE_TIMEOUT`) mencegah request menggantung. `init_command` memaksa zona waktu sesi UTC.
 - `WIB`: zona waktu tetap UTC+7. Dipakai offset tetap (bukan `zoneinfo`) supaya tidak butuh paket tzdata di Windows.
-- `MQTT_BROKER`, `MQTT_TLS`, `MQTT_PORT` (otomatis 8883 jika TLS, selain itu 1883), `MQTT_TOPIC`, `MQTT_CLIENT_ID`. Client ID diberi akhiran acak (`secrets.token_hex(4)`) supaya tidak bentrok dengan client lain di broker publik; broker memutus client lama kalau ID kembar.
+- `MQTT_BROKER`, `MQTT_TLS`, `MQTT_PORT` (otomatis 8883 jika TLS, selain itu 1883), `MQTT_USERNAME`, `MQTT_PASSWORD`, `MQTT_TOPIC`, `MQTT_CLIENT_ID`. Demo EMQX memakai TLS dan kredensial dari `.env`; secret tidak ditulis di source. Client ID diberi akhiran acak (`secrets.token_hex(4)`) supaya tidak bentrok.
 - `ALLOWED_ORIGINS`: daftar asal yang diizinkan CORS, dipisah koma, default `*`.
 - `ENABLE_TEST_ENDPOINT`: saklar endpoint uji.
 
@@ -175,7 +175,7 @@ Membaca env sebagai boolean. Nilai kosong atau tidak ada memakai default. `1/tru
 - `on_connect`: dipanggil setiap kali tersambung, termasuk setelah reconnect. Jika broker menolak (`is_failure`), bendera False. Jika sukses, bendera True dan subscribe ulang (QoS 1). Subscribe di sini (bukan sekali saja) penting: setelah putus-nyambung, langganan harus dipasang lagi.
 - `on_disconnect`: menandai terputus dan mencatat warning. Reconnect dilakukan otomatis oleh paho.
 - `on_message`: membungkus `process_message` dengan `try/except` luar. Kalau exception lolos ke callback paho, thread jaringan MQTT bisa mati dan backend berhenti menerima data diam-diam.
-- `create_mqtt_client()`: membuat client paho (API versi 2), memasang callback, `reconnect_delay_set(1, 30)` (jeda reconnect 1 sampai 30 detik), dan TLS jika `MQTT_TLS`.
+- `create_mqtt_client()`: mewajibkan username/password dari environment, membuat client paho (API versi 2), memasang autentikasi dan callback, `reconnect_delay_set(1, 30)` (jeda reconnect 1 sampai 30 detik), dan TLS jika `MQTT_TLS`.
 - `lifespan(app)`: kode start dan stop server. Saat start: `connect_async` (tidak memblokir, server tetap naik walau broker mati) lalu `loop_start` (thread latar yang mengurus koneksi dan reconnect). Saat stop (setelah `yield`): disconnect, hentikan loop, bendera False. Client disimpan di `app.state`.
 
 ### REST API (baris 292-376)

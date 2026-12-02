@@ -16,6 +16,7 @@ sparc-dashboard/api/config.php
 *.crt
 secrets.*
 credentials.json
+sparc-dashboard/config.local.js
 
 # --- Python (FastAPI backend) ---
 __pycache__/

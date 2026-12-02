@@ -61,9 +61,11 @@ DB_CONFIG = {
 # Waktu Indonesia Barat (UTC+7, tanpa DST). Offset tetap -> tidak butuh paket tzdata di Windows.
 WIB = timezone(timedelta(hours=7), "WIB")
 
-MQTT_BROKER = os.getenv("MQTT_BROKER", "broker.emqx.io")
-MQTT_TLS = env_bool("MQTT_TLS", False)
+MQTT_BROKER = os.getenv("MQTT_BROKER", "te611ce3.ala.asia-southeast1.emqxsl.com")
+MQTT_TLS = env_bool("MQTT_TLS", True)
 MQTT_PORT = int(os.getenv("MQTT_PORT") or (8883 if MQTT_TLS else 1883))
+MQTT_USERNAME = os.getenv("MQTT_USERNAME", "")
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD", "")
 MQTT_TOPIC = os.getenv("MQTT_TOPIC_TELEMETRY", "sparc/nuel/telemetry")
 MQTT_CLIENT_ID = f"sparc-backend-{secrets.token_hex(4)}"
 
@@ -258,7 +260,10 @@ def on_message(client, userdata, msg):
 
 
 def create_mqtt_client() -> mqtt.Client:
+    if not MQTT_USERNAME or not MQTT_PASSWORD:
+        raise RuntimeError("MQTT_USERNAME and MQTT_PASSWORD must be configured")
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=MQTT_CLIENT_ID)
+    client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
     client.on_connect = on_connect
     client.on_disconnect = on_disconnect
     client.on_message = on_message

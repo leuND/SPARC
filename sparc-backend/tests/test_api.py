@@ -71,14 +71,40 @@ def test_lifespan_uses_non_blocking_connect(client, fake_mqtt):
     fake_mqtt.connect.assert_not_called()
 
 
-def test_create_mqtt_client_config():
+def test_create_mqtt_client_config(monkeypatch):
+    monkeypatch.setattr(main, "MQTT_USERNAME", "test-user")
+    monkeypatch.setattr(main, "MQTT_PASSWORD", "test-password")
     c = main.create_mqtt_client()
     assert c._client_id.decode().startswith("sparc-backend-")
     assert len(c._client_id) > len("sparc-backend-")
+    assert c._username == b"test-user"
+    assert c._password == b"test-password"
     assert c._reconnect_min_delay == 1 and c._reconnect_max_delay == 30
     assert c.on_connect is main.on_connect
     assert c.on_disconnect is main.on_disconnect
     assert c.on_message is main.on_message
+
+
+def test_create_mqtt_client_requires_credentials(monkeypatch):
+    monkeypatch.setattr(main, "MQTT_USERNAME", "")
+    monkeypatch.setattr(main, "MQTT_PASSWORD", "")
+    with pytest.raises(RuntimeError, match="MQTT_USERNAME and MQTT_PASSWORD"):
+        main.create_mqtt_client()
+
+
+def test_create_mqtt_client_enables_tls(monkeypatch):
+    from unittest.mock import MagicMock
+
+    client = MagicMock()
+    monkeypatch.setattr(main.mqtt, "Client", lambda *args, **kwargs: client)
+    monkeypatch.setattr(main, "MQTT_USERNAME", "test-user")
+    monkeypatch.setattr(main, "MQTT_PASSWORD", "test-password")
+    monkeypatch.setattr(main, "MQTT_TLS", True)
+
+    main.create_mqtt_client()
+
+    client.username_pw_set.assert_called_once_with("test-user", "test-password")
+    client.tls_set.assert_called_once_with()
 
 
 # --- /api/logs ------------------------------------------------------------

@@ -58,8 +58,10 @@ function tampilkanStatusKunci(status) {
 tampilkanStatusKunci('UNLOCKED');
 
 // ----- MQTT (real-time + perintah langsung ke broker) -----
-const client = mqtt.connect(CFG.MQTT_URL || 'wss://broker.emqx.io:8084/mqtt', {
+const client = mqtt.connect(CFG.MQTT_URL || 'wss://te611ce3.ala.asia-southeast1.emqxsl.com:8084/mqtt', {
     clientId: 'sparc-dashboard-' + Math.random().toString(16).slice(2, 10),
+    username: CFG.MQTT_USERNAME,
+    password: CFG.MQTT_PASSWORD,
     reconnectPeriod: 3000
 });
 

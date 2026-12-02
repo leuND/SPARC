@@ -138,7 +138,11 @@ test('config uses SceneLogic to select the local API base', () => {
     const configSource = readFileSync(new URL('../config.js', import.meta.url), 'utf8');
     const browserContext = {
         URLSearchParams,
-        location: { hostname: 'localhost', search: '' }
+        location: { hostname: 'localhost', search: '' },
+        SPARC_LOCAL_CONFIG: {
+            MQTT_USERNAME: 'test-user',
+            MQTT_PASSWORD: 'test-password'
+        }
     };
     browserContext.window = browserContext;
 
@@ -146,15 +150,24 @@ test('config uses SceneLogic to select the local API base', () => {
     vm.runInNewContext(configSource, browserContext);
 
     assert.equal(browserContext.SPARC_CONFIG.API_BASE, 'http://localhost:8000');
+    assert.equal(
+        browserContext.SPARC_CONFIG.MQTT_URL,
+        'wss://te611ce3.ala.asia-southeast1.emqxsl.com:8084/mqtt'
+    );
+    assert.equal(browserContext.SPARC_CONFIG.MQTT_USERNAME, 'test-user');
+    assert.equal(browserContext.SPARC_CONFIG.MQTT_PASSWORD, 'test-password');
 });
 
 test('index loads scene logic before config and app', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     const sceneLogicIndex = html.indexOf('<script src="scene-logic.js"></script>');
+    const localConfigIndex = html.indexOf('<script src="config.local.js"></script>');
     const configIndex = html.indexOf('<script src="config.js"></script>');
     const appIndex = html.indexOf('<script src="app.js"></script>');
 
     assert.ok(sceneLogicIndex >= 0);
     assert.ok(sceneLogicIndex < configIndex);
+    assert.ok(localConfigIndex > sceneLogicIndex);
+    assert.ok(localConfigIndex < configIndex);
     assert.ok(configIndex < appIndex);
 });

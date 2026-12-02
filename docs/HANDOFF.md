@@ -91,8 +91,10 @@ Edge) sudah dimatikan. Data di TiDB tidak diubah selain baris `CC_TEST` yang dib
 1. **Firmware MQTT**: sengaja belum dibuat. Ikuti `docs/CONTRACT.md`.
 2. **Deploy** *(ditunda)*: belum dilakukan. Saat deploy, isi env di Render/Koyeb, set `ALLOWED_ORIGINS`
    ke URL dashboard, ubah `API_BASE` di `sparc-dashboard/config.js`, dan pasang ping berkala ke `GET /`.
-3. **Broker publik** *(ditunda)*: `broker.emqx.io` tanpa autentikasi, jadi siapa pun yang tahu topik bisa
-   publish `UNLOCK`. Untuk demo tidak masalah; untuk produksi pertimbangkan broker privat + user/password + TLS.
+3. **Autentikasi dashboard publik** *(ditunda)*: demo lokal memakai EMQX Cloud Serverless dengan
+   kredensial lokal dan TLS. Kredensial MQTT yang dipakai browser dapat dilihat pengunjung jika
+   dashboard dipublikasikan. Sebelum deploy, pilih antara user khusus dengan ACL topic minimum atau
+   arsitektur backend-mediated; jangan deploy atau memakai ulang kredensial demo lokal.
 
 ### Sudah diputuskan & dikerjakan (putaran kedua)
 
