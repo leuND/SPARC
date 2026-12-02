@@ -58,9 +58,17 @@ function tampilkanStatusKunci(status) {
 tampilkanStatusKunci('UNLOCKED');
 
 // ----- MQTT (real-time + perintah langsung ke broker) -----
-const client = mqtt.connect(CFG.MQTT_URL || 'wss://broker.emqx.io:8084/mqtt', {
+const client = mqtt.connect(CFG.MQTT_URL, {
     clientId: 'sparc-dashboard-' + Math.random().toString(16).slice(2, 10),
+    username: CFG.MQTT_USERNAME || undefined,
+    password: CFG.MQTT_PASSWORD || undefined,
     reconnectPeriod: 3000
+});
+
+// Broker menolak (user/pass salah atau ACL): tampilkan alasannya, jangan cuma "Terputus".
+client.on('error', err => {
+    console.warn('MQTT error:', err && err.message);
+    statusTeks.textContent = `MQTT ditolak broker: ${err && err.message ? err.message : err}`;
 });
 
 client.on('connect', () => {

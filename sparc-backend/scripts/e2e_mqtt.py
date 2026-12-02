@@ -14,10 +14,17 @@ import time
 import urllib.request
 
 import paho.mqtt.client as mqtt
+from dotenv import load_dotenv
+
+load_dotenv()
 
 API = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
 BROKER = os.getenv("MQTT_BROKER", "broker.emqx.io")
-PORT = int(os.getenv("MQTT_PORT", "1883"))
+TLS = os.getenv("MQTT_TLS", "false").strip().lower() in ("1", "true", "yes", "on")
+PORT = int(os.getenv("MQTT_PORT") or (8883 if TLS else 1883))
+USERNAME = os.getenv("MQTT_USERNAME") or None
+PASSWORD = os.getenv("MQTT_PASSWORD") or None
+CA_CERTS = os.getenv("MQTT_CA_CERTS") or None
 TOPIC = os.getenv("MQTT_TOPIC_TELEMETRY", "sparc/nuel/telemetry")
 
 
@@ -39,6 +46,10 @@ def main():
     before_all = get("/api/logs?limit=200")["count"]
 
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sparc-e2e-{secrets.token_hex(4)}")
+    if USERNAME:
+        c.username_pw_set(USERNAME, PASSWORD)
+    if TLS:
+        c.tls_set(ca_certs=CA_CERTS)
     c.connect(BROKER, PORT, 30)
     c.loop_start()
     msgs = [

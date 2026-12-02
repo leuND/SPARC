@@ -65,6 +65,10 @@ MQTT_BROKER = os.getenv("MQTT_BROKER", "broker.emqx.io")
 MQTT_TLS = env_bool("MQTT_TLS", False)
 MQTT_PORT = int(os.getenv("MQTT_PORT") or (8883 if MQTT_TLS else 1883))
 MQTT_TOPIC = os.getenv("MQTT_TOPIC_TELEMETRY", "sparc/nuel/telemetry")
+MQTT_USERNAME = os.getenv("MQTT_USERNAME") or None
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD") or None
+# Opsional: path file CA (.crt) dari console EMQX. Kosong = pakai CA bawaan sistem.
+MQTT_CA_CERTS = os.getenv("MQTT_CA_CERTS") or None
 MQTT_CLIENT_ID = f"sparc-backend-{secrets.token_hex(4)}"
 
 ALLOWED_ORIGINS = [
@@ -263,8 +267,10 @@ def create_mqtt_client() -> mqtt.Client:
     client.on_disconnect = on_disconnect
     client.on_message = on_message
     client.reconnect_delay_set(min_delay=1, max_delay=30)
+    if MQTT_USERNAME:
+        client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
     if MQTT_TLS:
-        client.tls_set()
+        client.tls_set(ca_certs=MQTT_CA_CERTS)
     return client
 
 
@@ -275,8 +281,8 @@ async def lifespan(app: FastAPI):
     # akan terus mencoba (re)connect di thread background.
     client.connect_async(MQTT_BROKER, MQTT_PORT, keepalive=60)
     client.loop_start()
-    log.info("[MQTT] client_id=%s, menghubungkan ke %s:%s (TLS=%s)",
-             MQTT_CLIENT_ID, MQTT_BROKER, MQTT_PORT, MQTT_TLS)
+    log.info("[MQTT] client_id=%s, menghubungkan ke %s:%s (TLS=%s, auth=%s)",
+             MQTT_CLIENT_ID, MQTT_BROKER, MQTT_PORT, MQTT_TLS, bool(MQTT_USERNAME))
     app.state.mqtt_client = client
     try:
         yield

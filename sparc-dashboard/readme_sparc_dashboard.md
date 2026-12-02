@@ -34,7 +34,8 @@ Kontrak payload: [`../docs/CONTRACT.md`](../docs/CONTRACT.md). Backend: [`../spa
 ```text
 sparc-dashboard/
 ├── assets/                    # Logo (SPARC_logo_icon_square.png = favicon & ikon PWA)
-├── config.js                  # API_BASE, URL broker, topik MQTT  ← ubah saat deploy
+├── config.js                  # API_BASE, topik MQTT; baca URL broker + user/pass dari config.local.js
+├── config.local.example.js    # Contoh kredensial MQTT → salin jadi config.local.js (tidak di-commit)
 ├── app.js                     # Logika MQTT.js, muat log, filter & render tabel
 ├── index.html                 # UI utama (load config.js sebelum app.js, daftar service worker)
 ├── manifest.json              # Manifest PWA (display: standalone)
@@ -48,6 +49,8 @@ sparc-dashboard/
 ## Menjalankan lokal
 
 1. Jalankan backend (lihat `sparc-backend/README.md`) di `http://localhost:8000`.
+1. Salin `config.local.example.js` jadi `config.local.js`, isi username/password user EMQX khusus
+   dashboard. File ini di-`.gitignore`; tanpa file ini broker menolak koneksi.
 2. Sajikan dashboard:
    ```bash
    cd sparc-dashboard

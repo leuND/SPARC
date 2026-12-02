@@ -52,6 +52,8 @@ Semua tes memakai DB & MQTT palsu (mock), jadi tidak butuh internet atau kredens
 | `MQTT_BROKER` | `broker.emqx.io` | Host broker. |
 | `MQTT_TLS` | `false` | `true` → koneksi TLS. |
 | `MQTT_PORT` | `1883` (atau `8883` kalau TLS) | Port broker. |
+| `MQTT_USERNAME`, `MQTT_PASSWORD` | – | Kredensial broker (wajib untuk EMQX Cloud). Kosong = tanpa auth. |
+| `MQTT_CA_CERTS` | – | Opsional: path file CA untuk TLS. Kosong = CA bawaan sistem. |
 | `MQTT_TOPIC_TELEMETRY` | `sparc/nuel/telemetry` | Topik yang di-subscribe. |
 | `ALLOWED_ORIGINS` | `*` | Origin CORS, pisahkan koma. Di produksi isi URL dashboard. |
 | `ENABLE_TEST_ENDPOINT` | `false` | Aktifkan `POST /api/test-insert`. |

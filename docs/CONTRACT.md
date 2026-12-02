@@ -4,14 +4,14 @@ Dokumen ini adalah acuan tunggal untuk **firmware ESP32**, **backend** (`sparc-b
 dan **dashboard** (`sparc-dashboard/app.js`). Kalau ada yang ingin mengubah kontrak, ubah di sini
 dulu, lalu sesuaikan ketiganya sekaligus.
 
-## Topik MQTT (broker `broker.emqx.io`)
+## Topik MQTT (broker EMQX Cloud Serverless `te611ce3.ala.asia-southeast1.emqxsl.com`)
 
 | Topik | Arah | Isi |
 |---|---|---|
 | `sparc/nuel/telemetry` | ESP32 → backend & dashboard | Telemetri / event (JSON, lihat di bawah) |
 | `sparc/nuel/command` | Dashboard → ESP32 | `{"command": "LOCK" \| "UNLOCK" \| "TARE" \| "MUTE_ALARM"}` |
 
-Port: ESP32 & backend pakai TCP `1883` (atau TLS `8883`), dashboard pakai WSS `8084` (`/mqtt`).
+Port: ESP32 & backend pakai TLS `8883`, dashboard pakai WSS `8084` (`/mqtt`). Semua wajib username/password.
 Perintah **tidak** lewat backend; dashboard publish langsung ke broker.
 
 ## Payload telemetri

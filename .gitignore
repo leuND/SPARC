@@ -44,3 +44,6 @@ CLAUDE.md
 .claude/
 .github/copilot-instructions.md
 *.bak
+
+# Kredensial MQTT dashboard (salin dari config.local.example.js)
+sparc-dashboard/config.local.js
