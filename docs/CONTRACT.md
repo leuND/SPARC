@@ -4,15 +4,21 @@ Dokumen ini adalah acuan tunggal untuk **firmware ESP32**, **backend** (`sparc-b
 dan **dashboard** (`sparc-dashboard/app.js`). Kalau ada yang ingin mengubah kontrak, ubah di sini
 dulu, lalu sesuaikan ketiganya sekaligus.
 
-## Topik MQTT (broker `broker.emqx.io`)
+## Topik MQTT (broker EMQX Cloud Serverless)
+
+Host demo: `te611ce3.ala.asia-southeast1.emqxsl.com`.
 
 | Topik | Arah | Isi |
 |---|---|---|
 | `sparc/nuel/telemetry` | ESP32 → backend & dashboard | Telemetri / event (JSON, lihat di bawah) |
 | `sparc/nuel/command` | Dashboard → ESP32 | `{"command": "LOCK" \| "UNLOCK" \| "TARE" \| "MUTE_ALARM"}` |
 
-Port: ESP32 & backend pakai TCP `1883` (atau TLS `8883`), dashboard pakai WSS `8084` (`/mqtt`).
+Port: ESP32 & backend pakai MQTT over TLS `8883`; dashboard pakai WSS `8084` (`/mqtt`).
 Perintah **tidak** lewat backend; dashboard publish langsung ke broker.
+Setiap client memakai kredensial EMQX lokal yang tidak boleh di-commit. Beri hak topic minimum:
+backend subscribe telemetry, dashboard subscribe telemetry/publish command, dan ESP32
+subscribe command/publish telemetry. Kredensial yang dipakai dashboard browser terlihat oleh
+pengguna halaman; jangan gunakan akun demo pada deployment publik.
 
 ## Payload telemetri
 

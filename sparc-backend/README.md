@@ -20,8 +20,11 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate    | Linux/Mac: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env      # lalu isi kredensial TiDB asli
+# Isi MQTT_USERNAME dan MQTT_PASSWORD dengan akun EMQX lokal berhak minimum.
 uvicorn main:app --reload --port 8000
 ```
+
+Koneksi MQTT backend memakai TLS ke EMQX Cloud di port 8883. Jangan commit `.env`.
 
 Cek: buka `http://localhost:8000/` → `{"status":"online","mqtt_connected":true,"db_ok":true,...}`.
 Dokumentasi interaktif: `http://localhost:8000/docs`.
@@ -49,9 +52,10 @@ Semua tes memakai DB & MQTT palsu (mock), jadi tidak butuh internet atau kredens
 |---|---|---|
 | `TIDB_HOST`, `TIDB_PORT`, `TIDB_USER`, `TIDB_PASSWORD`, `TIDB_DB` | – / `4000` / – / – / `sparc_db` | Kredensial TiDB Cloud (TLS otomatis). |
 | `DB_CONNECT_TIMEOUT`, `DB_READ_TIMEOUT`, `DB_WRITE_TIMEOUT` | `10`, `15`, `15` | Timeout (detik) supaya request tidak menggantung. |
-| `MQTT_BROKER` | `broker.emqx.io` | Host broker. |
-| `MQTT_TLS` | `false` | `true` → koneksi TLS. |
-| `MQTT_PORT` | `1883` (atau `8883` kalau TLS) | Port broker. |
+| `MQTT_BROKER` | `te611ce3.ala.asia-southeast1.emqxsl.com` | Host EMQX Cloud Serverless. |
+| `MQTT_TLS` | `true` | TLS untuk koneksi backend ke broker. |
+| `MQTT_PORT` | `8883` | Port MQTT over TLS. |
+| `MQTT_USERNAME`, `MQTT_PASSWORD` | wajib diisi | Kredensial lokal EMQX; jangan commit atau tampilkan nilainya. |
 | `MQTT_TOPIC_TELEMETRY` | `sparc/nuel/telemetry` | Topik yang di-subscribe. |
 | `ALLOWED_ORIGINS` | `*` | Origin CORS, pisahkan koma. Di produksi isi URL dashboard. |
 | `ENABLE_TEST_ENDPOINT` | `false` | Aktifkan `POST /api/test-insert`. |
