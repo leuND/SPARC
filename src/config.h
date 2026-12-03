@@ -46,10 +46,10 @@ const unsigned long LID_CLOSE_DELAY_MS =
     5000; // keep lid open this long after hand leaves
 
 // ---------- Simulation ----------
-// 1 = load cell is simulated (no HX711 needed). Control it from the serial
-// monitor: "+100" adds 100 g, "-100" removes 100 g, "r" resets to 0 g.
-// 0 = use the real HX711.
+// 1 = estimate package weight from ToF changes; serial commands remain available
+// ("+100", "-100", "r"). 0 = use the real HX711.
 #define SIMULATE_LOADCELL 1
+const float SIMULATED_PACKAGE_WEIGHT_G = 100.0f;
 
 // ---------- Timing ----------
 const unsigned long SENSOR_TICK_MS = 100; // sensors + OLED refresh period

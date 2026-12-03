@@ -1,9 +1,6 @@
 #include "config.h"
 #include <ArduinoJson.h>
-
-// [MQTT-TEMP] placeholder transport (WiFi + PubSubClient). Teammate's
-// non-blocking version replaces src/mqtt_simple.h; keep the same function names.
-#include "mqtt_simple.h"
+#include "mqtt.h"
 
 Adafruit_SH1106G display(OLED_WIDTH, OLED_HEIGHT, &Wire, OLED_RESET);
 bool oledOk = false;
@@ -11,7 +8,6 @@ int countedMm = EMPTY_MM;
 
 // ---------------------------------------------------------------------------
 // MQTT glue (permanent): builds the CONTRACT.md payload and handles commands.
-// Only the transport in mqtt_simple.h is temporary.
 // ---------------------------------------------------------------------------
 void publishEvent(const char *event) {
   char buf[256];
@@ -139,11 +135,26 @@ void checkPackage(bool lidOpen, int liveMm) {
 
   if (waitingForStabilization) {
     // ToF read failed this tick: retry next tick instead of using garbage.
-    if (loxOk && liveMm < 0)
+    if (!loxOk || liveMm < 0)
       return;
     float deltaG = weightG - countedG;
     int deltaMm = countedMm - liveMm;
     int MIN_MM_CHANGE = 5;
+
+#if SIMULATE_LOADCELL
+    if (deltaMm >= MIN_MM_CHANGE && deltaG < MIN_PACKAGE_G) {
+      simWeightG = countedG + SIMULATED_PACKAGE_WEIGHT_G;
+      updateWeight();
+      deltaG = weightG - countedG;
+      Serial.printf("[SIM] estimated package weight: +%.0f g\n", deltaG);
+    } else if (deltaMm <= -MIN_MM_CHANGE && deltaG > -MIN_PACKAGE_G) {
+      simWeightG =
+          fmaxf(countedG - SIMULATED_PACKAGE_WEIGHT_G, 0.0f);
+      updateWeight();
+      deltaG = weightG - countedG;
+      Serial.printf("[SIM] estimated package removal: %.0f g\n", deltaG);
+    }
+#endif
 
     if (deltaMm >= MIN_MM_CHANGE && deltaG >= MIN_PACKAGE_G) {
       packageCount++;

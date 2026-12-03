@@ -105,6 +105,10 @@ Tipe kolom (diverifikasi dengan `SHOW COLUMNS`): `id INT AUTO_INCREMENT`, `event
 
 - Kirim `TELEMETRY` berkala **dan** event khusus saat kejadian terjadi (event khusus juga membawa
   semua field supaya baris DB lengkap).
+- Saat `SIMULATE_LOADCELL=1`, firmware memperkirakan perubahan berat 100 g per paket jika jarak
+  ToF berubah minimal 5 mm setelah lid tertutup dan stabil 2 detik (jarak berkurang = masuk;
+  bertambah = diambil). Event `PACKAGE_DEPOSITED` dan `PACKAGE_REMOVED` dikirim tanpa
+  `save_log:false`, sehingga tetap disimpan ke database sama seperti saat memakai load cell asli.
 - Pakai client ID unik (mis. `sparc-esp32-<MAC>`), subscribe ulang `sparc/nuel/command` setiap reconnect.
 - `status_kunci` jangan pakai bahasa Indonesia (`TERKUNCI`/`TERBUKA`) — akan ditolak backend.
 - Kirim `tamper_alert` sebagai boolean JSON (`true`/`false`), bukan string.
