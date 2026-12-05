@@ -16,6 +16,8 @@ const int HX711_DOUT = 32; // HX711 data (DT)
 const int HX711_SCK = 33;  // HX711 clock (SCK)
 const int LID_PIN = 4;     // Lid Servo
 const int FLAG_PIN = 16;   // Flag Servo
+byte KEYPAD_ROW_PINS[4] = {25, 26, 27, 5};  // Keypad Baris 1-4 (pin 8-5)
+byte KEYPAD_COL_PINS[4] = {17, 18, 19, 23}; // Keypad Kolom 1-4 (pin 4-1)
 
 // ---------- I2C & OLED Settings ----------
 const int FILL_I2C_ADDR = 0x29; // VL53L0X default I2C address
@@ -46,10 +48,10 @@ const unsigned long LID_CLOSE_DELAY_MS =
     5000; // keep lid open this long after hand leaves
 
 // ---------- Simulation ----------
-// 1 = load cell is simulated (no HX711 needed). Control it from the serial
-// monitor: "+100" adds 100 g, "-100" removes 100 g, "r" resets to 0 g.
-// 0 = use the real HX711.
+// 1 = estimate package weight from ToF changes; serial commands remain available
+// ("+100", "-100", "r"). 0 = use the real HX711.
 #define SIMULATE_LOADCELL 1
+const float SIMULATED_PACKAGE_WEIGHT_G = 100.0f;
 
 // ---------- Timing ----------
 const unsigned long SENSOR_TICK_MS = 100; // sensors + OLED refresh period

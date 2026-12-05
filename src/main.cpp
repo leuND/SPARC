@@ -1,9 +1,20 @@
 #include "config.h"
 #include <ArduinoJson.h>
+#include <Keypad.h>
+#include "mqtt.h"
 
-// [MQTT-TEMP] placeholder transport (WiFi + PubSubClient). Teammate's
-// non-blocking version replaces src/mqtt_simple.h; keep the same function names.
-#include "mqtt_simple.h"
+#ifndef KEYPAD_PIN
+#define KEYPAD_PIN "1234" // shortcut: fallback jika secrets.h belum mendefinisikan KEYPAD_PIN
+#endif
+
+static char keypadKeys[4][4] = {
+    {'1', '2', '3', 'A'},
+    {'4', '5', '6', 'B'},
+    {'7', '8', '9', 'C'},
+    {'*', '0', '#', 'D'}
+};
+static Keypad keypad = Keypad(makeKeymap(keypadKeys), KEYPAD_ROW_PINS, KEYPAD_COL_PINS, 4, 4);
+static String pinBuffer;
 
 Adafruit_SH1106G display(OLED_WIDTH, OLED_HEIGHT, &Wire, OLED_RESET);
 bool oledOk = false;
@@ -11,7 +22,6 @@ int countedMm = EMPTY_MM;
 
 // ---------------------------------------------------------------------------
 // MQTT glue (permanent): builds the CONTRACT.md payload and handles commands.
-// Only the transport in mqtt_simple.h is temporary.
 // ---------------------------------------------------------------------------
 void publishEvent(const char *event) {
   char buf[256];
@@ -34,7 +44,7 @@ void tareScale();
 void onMqttMessage(const char *payload, unsigned int length) {
   JsonDocument doc;
   if (deserializeJson(doc, payload, length)) {
-    Serial.printf("[MQTT] bad command JSON: %s\n", payload);
+    Serial.printf("[MQTT] bad command JSON: %.*s\n", length, payload);
     return;
   }
   const char *cmd = doc["command"] | "";
@@ -139,11 +149,26 @@ void checkPackage(bool lidOpen, int liveMm) {
 
   if (waitingForStabilization) {
     // ToF read failed this tick: retry next tick instead of using garbage.
-    if (loxOk && liveMm < 0)
+    if (!loxOk || liveMm < 0)
       return;
     float deltaG = weightG - countedG;
     int deltaMm = countedMm - liveMm;
     int MIN_MM_CHANGE = 5;
+
+#if SIMULATE_LOADCELL
+    if (deltaMm >= MIN_MM_CHANGE && deltaG < MIN_PACKAGE_G) {
+      simWeightG = countedG + SIMULATED_PACKAGE_WEIGHT_G;
+      updateWeight();
+      deltaG = weightG - countedG;
+      Serial.printf("[SIM] estimated package weight: +%.0f g\n", deltaG);
+    } else if (deltaMm <= -MIN_MM_CHANGE && deltaG > -MIN_PACKAGE_G) {
+      simWeightG =
+          fmaxf(countedG - SIMULATED_PACKAGE_WEIGHT_G, 0.0f);
+      updateWeight();
+      deltaG = weightG - countedG;
+      Serial.printf("[SIM] estimated package removal: %.0f g\n", deltaG);
+    }
+#endif
 
     if (deltaMm >= MIN_MM_CHANGE && deltaG >= MIN_PACKAGE_G) {
       packageCount++;
@@ -226,7 +251,7 @@ void setLid(bool open) {
     lidServo.attach(LID_PIN, 500, 2400);
   lidServo.write(open ? LID_OPEN : LID_CLOSED);
   lidMoving = true;
-  lidDetachWhenDone = !open;
+  lidDetachWhenDone = false; // jangan detach saat tertutup agar tutup tidak terdorong naik oleh paket
   lidMoveStartMs = millis();
 }
 
@@ -323,6 +348,37 @@ void drawIdleMouth() {
   display.display();
 }
 
+void handleKeypad() {
+  char key = keypad.getKey();
+  if (!key) return;
+
+  if (key >= '0' && key <= '9') {
+    if (pinBuffer.length() < 8) pinBuffer += key;
+  } else if (key == '*') {
+    pinBuffer = "";
+    Serial.println("[KEYPAD] input cleared");
+  } else if (key == '#') {
+    if (pinBuffer.length() == 0) return;
+    if (pinBuffer == KEYPAD_PIN) {
+      locked = false;
+      tamperAlert = false;
+      publishEvent("UNLOCK_KEYPAD");
+      Serial.println("[KEYPAD] PIN OK -> UNLOCK_KEYPAD");
+    } else {
+      publishEvent("PIN_WRONG");
+      Serial.println("[KEYPAD] PIN salah -> PIN_WRONG");
+    }
+    pinBuffer = "";
+  } else if (key == 'D') {
+    pinBuffer = "";
+    if (!locked) {
+      locked = true;
+      publishEvent("LOCKED");
+      Serial.println("[KEYPAD] terkunci -> LOCKED");
+    }
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   Serial.println("\n=== Smart Mail Box Starting ===");
@@ -379,8 +435,9 @@ void setup() {
 }
 
 void loop() {
-  // Runs every pass (no delay): serial, servo timers, MQTT.
+  // Runs every pass (no delay): serial, keypad, servo timers, MQTT.
   handleSerial();
+  handleKeypad();
   updateServos();
   mqttLoop(); // [MQTT-TEMP] reconnect + incoming commands
 

@@ -1,0 +1,20 @@
+{
+  "name": "sparc-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test sparc-dashboard/tests/*.test.mjs",
+    "cap:prepare": "node -e \"const fs=require('fs'),p=require('path');fs.rmSync('.cap-www',{recursive:true,force:true});fs.cpSync('sparc-dashboard','.cap-www',{recursive:true,filter:s=>!['config.local.js','tests','scene-logic.test.js'].includes(p.basename(s))});\"",
+    "cap:sync": "npm run cap:prepare && npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "^7.5.0",
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/local-notifications": "^7.0.7"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}
