@@ -124,10 +124,14 @@ test('scene logic also exposes its browser global when CommonJS is unavailable',
     vm.runInNewContext(source, browserContext);
 
     assert.deepEqual(Object.keys(browserContext.SceneLogic).sort(), [
+        'buildTopics',
         'isStoredEvent',
+        'parseSetupQr',
         'pickApiBase',
         'pickUnlockSource',
         'pinCounter',
+        'resolveRuntimeConfig',
+        'sanitizeDeviceId',
         'tamperBanner',
         'toastFor'
     ]);
@@ -170,4 +174,93 @@ test('index loads scene logic before config and app', () => {
     assert.ok(localConfigIndex > sceneLogicIndex);
     assert.ok(localConfigIndex < configIndex);
     assert.ok(configIndex < appIndex);
+});
+
+test('sanitizeDeviceId normalizes valid IDs and rejects MQTT wildcards/separators', () => {
+    assert.equal(sceneLogic.sanitizeDeviceId('  SPARC-A1b2 '), 'sparc-a1b2');
+    assert.equal(sceneLogic.sanitizeDeviceId('nuel_01'), 'nuel_01');
+    assert.equal(sceneLogic.sanitizeDeviceId('sparc/nuel'), '');
+    assert.equal(sceneLogic.sanitizeDeviceId('nuel+#'), '');
+    assert.equal(sceneLogic.sanitizeDeviceId('   '), '');
+});
+
+test('pickApiBase avoids localhost fallback inside Capacitor native app', () => {
+    const capLoc = { hostname: 'localhost', search: '' };
+    assert.equal(
+        sceneLogic.pickApiBase(capLoc, 'https://fallback.example', 'http://localhost:8000', { isNativeApp: true }),
+        ''
+    );
+    assert.equal(
+        sceneLogic.pickApiBase(capLoc, 'https://fallback.example', 'http://localhost:8000', {
+            isNativeApp: true,
+            savedApiBase: 'https://envshare.example/'
+        }),
+        'https://envshare.example'
+    );
+    assert.equal(
+        sceneLogic.pickApiBase(
+            { hostname: 'localhost', search: '?api=https://override.example/' },
+            'https://fallback.example',
+            'http://localhost:8000',
+            { isNativeApp: true, savedApiBase: 'https://envshare.example/' }
+        ),
+        'https://override.example'
+    );
+});
+
+test('resolveRuntimeConfig requires setup on native app when saved config is empty', () => {
+    const res = sceneLogic.resolveRuntimeConfig({
+        savedConfig: null,
+        defaultConfig: { mqttUrl: 'wss://broker.example:8084/mqtt', apiBase: 'http://localhost:8000' },
+        localConfig: { MQTT_USERNAME: 'secret', MQTT_PASSWORD: 'pw' },
+        isNativeApp: true,
+        location: { hostname: 'localhost', search: '' }
+    });
+    assert.equal(res.needsSetup, true);
+    assert.equal(res.MQTT_USERNAME, '');
+    assert.equal(res.MQTT_PASSWORD, '');
+    assert.equal(res.API_BASE, '');
+});
+
+test('resolveRuntimeConfig uses saved config and derives topics from deviceId', () => {
+    const res = sceneLogic.resolveRuntimeConfig({
+        savedConfig: {
+            mqttUrl: 'wss://custom.example:8084/mqtt',
+            mqttUsername: 'u1',
+            mqttPassword: 'p1',
+            deviceId: 'SPARC-01',
+            apiBase: 'https://api.example/'
+        },
+        defaultConfig: { mqttUrl: 'wss://default.example:8084/mqtt' },
+        isNativeApp: true,
+        location: { hostname: 'localhost', search: '' }
+    });
+    assert.equal(res.needsSetup, false);
+    assert.equal(res.deviceId, 'sparc-01');
+    assert.equal(res.TOPIC_TELEMETRY, 'sparc/sparc-01/telemetry');
+    assert.equal(res.TOPIC_COMMAND, 'sparc/sparc-01/command');
+    assert.equal(res.API_BASE, 'https://api.example');
+});
+
+test('parseSetupQr validates JSON, mqttUrl, credentials, and deviceId safely', () => {
+    const valid = sceneLogic.parseSetupQr(JSON.stringify({
+        v: 1,
+        mqttUrl: 'wss://te611ce3.ala.asia-southeast1.emqxsl.com:8084/mqtt',
+        mqttUsername: 'usr',
+        mqttPassword: 'pwd',
+        deviceId: 'Cabinet_1',
+        apiBase: 'https://demo.envshare.dev/'
+    }));
+    assert.equal(valid.ok, true);
+    assert.deepEqual(valid.config, {
+        mqttUrl: 'wss://te611ce3.ala.asia-southeast1.emqxsl.com:8084/mqtt',
+        mqttUsername: 'usr',
+        mqttPassword: 'pwd',
+        deviceId: 'cabinet_1',
+        apiBase: 'https://demo.envshare.dev'
+    });
+
+    assert.equal(sceneLogic.parseSetupQr('not-json').ok, false);
+    assert.equal(sceneLogic.parseSetupQr(JSON.stringify({ mqttUrl: 'http://bad', mqttUsername: 'u', mqttPassword: 'p', deviceId: 'a' })).ok, false);
+    assert.equal(sceneLogic.parseSetupQr(JSON.stringify({ mqttUrl: 'wss://ok', mqttUsername: 'u', mqttPassword: 'p', deviceId: 'bad/id' })).ok, false);
 });
