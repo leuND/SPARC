@@ -1,0 +1,8 @@
+{
+  "appId": "com.sparc.cabinet",
+  "appName": "SPARC",
+  "webDir": ".cap-www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

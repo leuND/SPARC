@@ -1,6 +1,20 @@
 #include "config.h"
 #include <ArduinoJson.h>
+#include <Keypad.h>
 #include "mqtt.h"
+
+#ifndef KEYPAD_PIN
+#define KEYPAD_PIN "1234" // shortcut: fallback jika secrets.h belum mendefinisikan KEYPAD_PIN
+#endif
+
+static char keypadKeys[4][4] = {
+    {'1', '2', '3', 'A'},
+    {'4', '5', '6', 'B'},
+    {'7', '8', '9', 'C'},
+    {'*', '0', '#', 'D'}
+};
+static Keypad keypad = Keypad(makeKeymap(keypadKeys), KEYPAD_ROW_PINS, KEYPAD_COL_PINS, 4, 4);
+static String pinBuffer;
 
 Adafruit_SH1106G display(OLED_WIDTH, OLED_HEIGHT, &Wire, OLED_RESET);
 bool oledOk = false;
@@ -30,7 +44,7 @@ void tareScale();
 void onMqttMessage(const char *payload, unsigned int length) {
   JsonDocument doc;
   if (deserializeJson(doc, payload, length)) {
-    Serial.printf("[MQTT] bad command JSON: %s\n", payload);
+    Serial.printf("[MQTT] bad command JSON: %.*s\n", length, payload);
     return;
   }
   const char *cmd = doc["command"] | "";
@@ -237,7 +251,7 @@ void setLid(bool open) {
     lidServo.attach(LID_PIN, 500, 2400);
   lidServo.write(open ? LID_OPEN : LID_CLOSED);
   lidMoving = true;
-  lidDetachWhenDone = !open;
+  lidDetachWhenDone = false; // jangan detach saat tertutup agar tutup tidak terdorong naik oleh paket
   lidMoveStartMs = millis();
 }
 
@@ -334,6 +348,37 @@ void drawIdleMouth() {
   display.display();
 }
 
+void handleKeypad() {
+  char key = keypad.getKey();
+  if (!key) return;
+
+  if (key >= '0' && key <= '9') {
+    if (pinBuffer.length() < 8) pinBuffer += key;
+  } else if (key == '*') {
+    pinBuffer = "";
+    Serial.println("[KEYPAD] input cleared");
+  } else if (key == '#') {
+    if (pinBuffer.length() == 0) return;
+    if (pinBuffer == KEYPAD_PIN) {
+      locked = false;
+      tamperAlert = false;
+      publishEvent("UNLOCK_KEYPAD");
+      Serial.println("[KEYPAD] PIN OK -> UNLOCK_KEYPAD");
+    } else {
+      publishEvent("PIN_WRONG");
+      Serial.println("[KEYPAD] PIN salah -> PIN_WRONG");
+    }
+    pinBuffer = "";
+  } else if (key == 'D') {
+    pinBuffer = "";
+    if (!locked) {
+      locked = true;
+      publishEvent("LOCKED");
+      Serial.println("[KEYPAD] terkunci -> LOCKED");
+    }
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   Serial.println("\n=== Smart Mail Box Starting ===");
@@ -390,8 +435,9 @@ void setup() {
 }
 
 void loop() {
-  // Runs every pass (no delay): serial, servo timers, MQTT.
+  // Runs every pass (no delay): serial, keypad, servo timers, MQTT.
   handleSerial();
+  handleKeypad();
   updateServos();
   mqttLoop(); // [MQTT-TEMP] reconnect + incoming commands
 

@@ -45,3 +45,17 @@ CLAUDE.md
 .claude/
 .github/copilot-instructions.md
 *.bak
+
+# --- Capacitor / Android ---
+.cap-www/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+.idea/
+android/.idea/
+*.jks
+*.keystore
+android/keystore.properties

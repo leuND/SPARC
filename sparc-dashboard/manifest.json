@@ -10,6 +10,18 @@
   "lang": "id",
   "icons": [
     {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "assets/SPARC_logo_icon_square.png",
       "sizes": "1058x1058",
       "type": "image/png",

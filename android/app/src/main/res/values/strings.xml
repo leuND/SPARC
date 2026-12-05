@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SPARC</string>
+    <string name="title_activity_main">SPARC</string>
+    <string name="package_name">com.sparc.cabinet</string>
+    <string name="custom_url_scheme">com.sparc.cabinet</string>
+</resources>

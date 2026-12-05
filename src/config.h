@@ -16,6 +16,8 @@ const int HX711_DOUT = 32; // HX711 data (DT)
 const int HX711_SCK = 33;  // HX711 clock (SCK)
 const int LID_PIN = 4;     // Lid Servo
 const int FLAG_PIN = 16;   // Flag Servo
+byte KEYPAD_ROW_PINS[4] = {25, 26, 27, 5};  // Keypad Baris 1-4 (pin 8-5)
+byte KEYPAD_COL_PINS[4] = {17, 18, 19, 23}; // Keypad Kolom 1-4 (pin 4-1)
 
 // ---------- I2C & OLED Settings ----------
 const int FILL_I2C_ADDR = 0x29; // VL53L0X default I2C address
