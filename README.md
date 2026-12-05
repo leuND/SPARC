@@ -1,4 +1,4 @@
-# SPARC — Smart Package Reception Cabinet
+# SPARC — Smart Package Auto Receiving Cabinet
 
 SPARC adalah sistem kabinet penerima paket berbasis IoT yang terdiri dari firmware ESP32, backend FastAPI, dashboard web (PWA), dan aplikasi Android (Capacitor).
 
@@ -7,7 +7,7 @@ SPARC adalah sistem kabinet penerima paket berbasis IoT yang terdiri dari firmwa
 - **ESP32 (`src/`)**: membaca sensor jarak, level isi, berat, dan keypad; mengontrol servo tutup serta bendera kapasitas; mengirim telemetri/event dan menerima perintah melalui MQTT TLS (`8883`).
 - **MQTT Broker (EMQX Cloud)**: perantara komunikasi real-time antara ESP32 (`sparc/<device_id>/telemetry`, `sparc/<device_id>/command`), backend, dan klien web/Android (`WSS 8084`).
 - **Backend (`sparc-backend/`)**: layanan FastAPI yang men-subscribe topik telemetri, memvalidasi payload sesuai [docs/CONTRACT.md](docs/CONTRACT.md), menyimpan event ke TiDB Cloud (`sparc_db.sparc_logs`), dan menyediakan REST API riwayat.
-- **Web PWA & Aplikasi Android (`sparc-dashboard/`, `android/`)**: satu codebase antarmuka untuk pemantauan real-time, kontrol kunci/tare/alarm, riwayat aktivitas, pengaturan perangkat modular (termasuk scan QR setup), serta notifikasi lokal di Android.
+- **Web PWA & Aplikasi Android: satu codebase antarmuka untuk pemantauan real-time, kontrol kunci/tare/alarm, riwayat aktivitas, pengaturan perangkat modular (termasuk scan QR setup), serta notifikasi lokal di Android.
 
 ## Struktur Repositori
 
